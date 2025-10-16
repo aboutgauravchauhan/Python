@@ -1,0 +1,171 @@
+import asyncio
+import sys
+from motor.motor_asyncio import AsyncIOMotorClient
+from datetime import datetime, timedelta
+import os
+from dotenv import load_dotenv
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
+
+mongo_url = os.environ['MONGO_URL']
+db_name = os.environ['DB_NAME']
+
+async def seed_database():
+    client = AsyncIOMotorClient(mongo_url)
+    db = client[db_name]
+    
+    print("Clearing existing data...")
+    collections = await db.list_collection_names()
+    for coll in collections:
+        await db[coll].delete_many({})
+    
+    print("Seeding master data...")
+    
+    # Plants
+    plants = [
+        {"id": "plant-001", "name": "Main Manufacturing Plant", "location": "Pune, India", "created_ts": datetime.now().isoformat()}
+    ]
+    await db.plants.insert_many(plants)
+    
+    # Customers
+    customers = [
+        {"id": "cust-001", "name": "Maruti Suzuki", "code": "MSIL", "contact_email": "orders@maruti.com", "created_ts": datetime.now().isoformat()},
+        {"id": "cust-002", "name": "Tata Motors", "code": "TATA", "contact_email": "supply@tata.com", "created_ts": datetime.now().isoformat()},
+        {"id": "cust-003", "name": "Hyundai India", "code": "HYUN", "contact_email": "vendor@hyundai.com", "created_ts": datetime.now().isoformat()}
+    ]
+    await db.customers.insert_many(customers)
+    
+    # Customer Calendar (for next 60 days, exclude Sundays)
+    today = datetime.now()
+    cal_records = []
+    for i in range(60):
+        date = today + timedelta(days=i)
+        for cust in customers:
+            is_holiday = date.weekday() == 6  # Sunday
+            cal_records.append({
+                "id": f"cal-{cust['id']}-{date.strftime('%Y%m%d')}",
+                "customer_id": cust['id'],
+                "date": date.strftime('%Y-%m-%d'),
+                "is_holiday": is_holiday,
+                "holiday_name": "Sunday" if is_holiday else None
+            })
+    await db.customer_calendar.insert_many(cal_records)
+    
+    # Vendors
+    vendors = [
+        {"id": "vend-001", "name": "Steel Works Ltd", "code": "SWL", "type": "LOCAL", "lead_time_days": 3, "milk_run_freq": "DAILY", "quality_by": "METALMAN", "created_ts": datetime.now().isoformat()},
+        {"id": "vend-002", "name": "Precision Components", "code": "PREC", "type": "LOCAL", "lead_time_days": 2, "milk_run_freq": "DAILY", "quality_by": "VENDOR", "created_ts": datetime.now().isoformat()},
+        {"id": "vend-003", "name": "Global Fasteners Inc", "code": "GFAS", "type": "REMOTE", "lead_time_days": 7, "milk_run_freq": "WEEKLY", "quality_by": "VENDOR", "created_ts": datetime.now().isoformat()},
+        {"id": "vend-004", "name": "Auto Parts Supply", "code": "APS", "type": "LOCAL", "lead_time_days": 2, "milk_run_freq": "DAILY", "quality_by": "METALMAN", "created_ts": datetime.now().isoformat()}
+    ]
+    await db.vendors.insert_many(vendors)
+    
+    # Items (FG, SFG, RM)
+    items = [
+        # Finished Goods
+        {"id": "item-fg-001", "part_number": "BRK-ASM-001", "description": "Brake Assembly Complete", "category": "FG", "uom": "EA", "cycle_time_hrs": 0.5, "created_ts": datetime.now().isoformat()},
+        {"id": "item-fg-002", "part_number": "ENG-MOUNT-001", "description": "Engine Mounting Bracket", "category": "FG", "uom": "EA", "cycle_time_hrs": 0.3, "created_ts": datetime.now().isoformat()},
+        
+        # Semi-Finished Goods
+        {"id": "item-sfg-001", "part_number": "BRK-PLATE-001", "description": "Brake Plate Machined", "category": "SFG", "uom": "EA", "cycle_time_hrs": 0.2, "created_ts": datetime.now().isoformat()},
+        {"id": "item-sfg-002", "part_number": "BRK-CALIPER-001", "description": "Brake Caliper Housing", "category": "SFG", "uom": "EA", "cycle_time_hrs": 0.15, "created_ts": datetime.now().isoformat()},
+        {"id": "item-sfg-003", "part_number": "MNT-BASE-001", "description": "Mounting Base Plate", "category": "SFG", "uom": "EA", "cycle_time_hrs": 0.1, "created_ts": datetime.now().isoformat()},
+        
+        # Raw Materials
+        {"id": "item-rm-001", "part_number": "STL-PLATE-8MM", "description": "Steel Plate 8mm", "category": "RM", "uom": "KG", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        {"id": "item-rm-002", "part_number": "BOLT-M10-50", "description": "Bolt M10x50mm", "category": "RM", "uom": "EA", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        {"id": "item-rm-003", "part_number": "ALUM-BAR-50", "description": "Aluminum Bar 50mm", "category": "RM", "uom": "KG", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        {"id": "item-rm-004", "part_number": "WASHER-M10", "description": "Washer M10", "category": "RM", "uom": "EA", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()}
+    ]
+    await db.items.insert_many(items)
+    
+    # Item Vendor Sourcing
+    sourcing = [
+        # Brake Assembly - Hybrid (60% in-house, 40% outsource)
+        {"id": "src-001", "item_id": "item-fg-001", "vendor_id": "vend-001", "mode": "INHOUSE", "sob_share_percent": 60, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
+        {"id": "src-002", "item_id": "item-fg-001", "vendor_id": "vend-002", "mode": "OUTSOURCE", "sob_share_percent": 40, "lead_time_days": 3, "created_ts": datetime.now().isoformat()},
+        
+        # Engine Mount - In-house 100%
+        {"id": "src-003", "item_id": "item-fg-002", "vendor_id": "vend-001", "mode": "INHOUSE", "sob_share_percent": 100, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
+        
+        # SFG items - In-house
+        {"id": "src-004", "item_id": "item-sfg-001", "vendor_id": "vend-001", "mode": "INHOUSE", "sob_share_percent": 100, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
+        {"id": "src-005", "item_id": "item-sfg-002", "vendor_id": "vend-001", "mode": "INHOUSE", "sob_share_percent": 100, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
+        {"id": "src-006", "item_id": "item-sfg-003", "vendor_id": "vend-001", "mode": "INHOUSE", "sob_share_percent": 100, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
+        
+        # RM items - Outsource with vendor splits
+        {"id": "src-007", "item_id": "item-rm-001", "vendor_id": "vend-001", "mode": "OUTSOURCE", "sob_share_percent": 70, "lead_time_days": 3, "created_ts": datetime.now().isoformat()},
+        {"id": "src-008", "item_id": "item-rm-001", "vendor_id": "vend-003", "mode": "OUTSOURCE", "sob_share_percent": 30, "lead_time_days": 7, "created_ts": datetime.now().isoformat()},
+        
+        {"id": "src-009", "item_id": "item-rm-002", "vendor_id": "vend-003", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 7, "created_ts": datetime.now().isoformat()},
+        {"id": "src-010", "item_id": "item-rm-003", "vendor_id": "vend-004", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 2, "created_ts": datetime.now().isoformat()},
+        {"id": "src-011", "item_id": "item-rm-004", "vendor_id": "vend-003", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 7, "created_ts": datetime.now().isoformat()}
+    ]
+    await db.item_sourcing.insert_many(sourcing)
+    
+    # BOMs
+    boms = [
+        # Brake Assembly BOM
+        {"id": "bom-001", "parent_item_id": "item-fg-001", "child_item_id": "item-sfg-001", "qty_per": 1, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-002", "parent_item_id": "item-fg-001", "child_item_id": "item-sfg-002", "qty_per": 2, "operation_seq": 2, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-003", "parent_item_id": "item-fg-001", "child_item_id": "item-rm-002", "qty_per": 4, "operation_seq": 3, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        
+        # Brake Plate BOM
+        {"id": "bom-004", "parent_item_id": "item-sfg-001", "child_item_id": "item-rm-001", "qty_per": 2.5, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        
+        # Brake Caliper BOM
+        {"id": "bom-005", "parent_item_id": "item-sfg-002", "child_item_id": "item-rm-003", "qty_per": 1.8, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-006", "parent_item_id": "item-sfg-002", "child_item_id": "item-rm-002", "qty_per": 2, "operation_seq": 2, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        
+        # Engine Mount BOM
+        {"id": "bom-007", "parent_item_id": "item-fg-002", "child_item_id": "item-sfg-003", "qty_per": 1, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-008", "parent_item_id": "item-fg-002", "child_item_id": "item-rm-002", "qty_per": 6, "operation_seq": 2, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-009", "parent_item_id": "item-fg-002", "child_item_id": "item-rm-004", "qty_per": 6, "operation_seq": 3, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        
+        # Mounting Base BOM
+        {"id": "bom-010", "parent_item_id": "item-sfg-003", "child_item_id": "item-rm-001", "qty_per": 3.2, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()}
+    ]
+    await db.boms.insert_many(boms)
+    
+    # Machines
+    machines = [
+        {"id": "mach-001", "name": "CNC Lathe 1", "code": "CNC-L1", "rated_hours_per_shift": 8, "uptime_target_percent": 85, "created_ts": datetime.now().isoformat()},
+        {"id": "mach-002", "name": "CNC Lathe 2", "code": "CNC-L2", "rated_hours_per_shift": 8, "uptime_target_percent": 85, "created_ts": datetime.now().isoformat()},
+        {"id": "mach-003", "name": "Milling Machine 1", "code": "MILL-1", "rated_hours_per_shift": 8, "uptime_target_percent": 80, "created_ts": datetime.now().isoformat()},
+        {"id": "mach-004", "name": "Press 500T", "code": "PRSS-500", "rated_hours_per_shift": 8, "uptime_target_percent": 90, "created_ts": datetime.now().isoformat()},
+        {"id": "mach-005", "name": "Assembly Line 1", "code": "ASML-1", "rated_hours_per_shift": 8, "uptime_target_percent": 95, "created_ts": datetime.now().isoformat()}
+    ]
+    await db.machines.insert_many(machines)
+    
+    # Skills
+    skills = [
+        {"id": "skill-001", "name": "CNC Operation", "code": "CNC-OP", "created_ts": datetime.now().isoformat()},
+        {"id": "skill-002", "name": "Milling Operation", "code": "MILL-OP", "created_ts": datetime.now().isoformat()},
+        {"id": "skill-003", "name": "Press Operation", "code": "PRS-OP", "created_ts": datetime.now().isoformat()},
+        {"id": "skill-004", "name": "Assembly", "code": "ASM", "created_ts": datetime.now().isoformat()}
+    ]
+    await db.skills.insert_many(skills)
+    
+    # Warehouses
+    warehouses = [
+        {"id": "wh-001", "name": "Plant Main Warehouse", "type": "PLANT", "location": "Pune Plant", "created_ts": datetime.now().isoformat()},
+        {"id": "wh-002", "name": "Remote JIT Warehouse", "type": "REMOTE_JIT", "location": "Delhi Hub", "created_ts": datetime.now().isoformat()}
+    ]
+    await db.warehouses.insert_many(warehouses)
+    
+    print("✓ Master data seeded successfully")
+    print(f"  - {len(customers)} customers")
+    print(f"  - {len(vendors)} vendors")
+    print(f"  - {len(items)} items (FG/SFG/RM)")
+    print(f"  - {len(boms)} BOM records")
+    print(f"  - {len(machines)} machines")
+    print(f"  - {len(skills)} skills")
+    
+    client.close()
+
+if __name__ == "__main__":
+    print("Starting database seed...")
+    asyncio.run(seed_database())
+    print("Database seeded successfully!")

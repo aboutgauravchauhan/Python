@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Body
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,67 +6,705 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional, Dict
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+from collections import defaultdict
+import calendar
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# ============ MODELS ============
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+class Plant(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    name: str
+    location: str
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class Customer(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    code: str
+    contact_email: Optional[str] = None
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-# Add your routes to the router instead of directly to app
+class CustomerCalendar(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    date: str  # YYYY-MM-DD
+    is_holiday: bool
+    holiday_name: Optional[str] = None
+
+class Vendor(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    code: str
+    type: str  # LOCAL/REMOTE
+    lead_time_days: int
+    milk_run_freq: Optional[str] = None  # DAILY/WEEKLY/BIWEEKLY
+    quality_by: str  # VENDOR/METALMAN
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Item(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    part_number: str
+    description: str
+    category: str  # RM/SFG/FG
+    uom: str
+    cycle_time_hrs: Optional[float] = 0.0
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ItemVendorSourcing(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    item_id: str
+    vendor_id: str
+    mode: str  # INHOUSE/OUTSOURCE/HYBRID
+    sob_share_percent: float
+    lead_time_days: int
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class BOM(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    parent_item_id: str
+    child_item_id: str
+    qty_per: float
+    operation_seq: int
+    vendor_id: Optional[str] = None
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Machine(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    code: str
+    rated_hours_per_shift: float
+    uptime_target_percent: float
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Skill(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    code: str
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Manpower(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    employee_id: str
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ManpowerSkill(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    manpower_id: str
+    skill_id: str
+    level: int  # 1-5
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Warehouse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    type: str  # PLANT/REMOTE_JIT
+    location: str
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Transaction Models
+class CustomerMonthlySchedule(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    item_id: str
+    month_year: str  # YYYY-MM
+    qty: int
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class DailyDemand(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    item_id: str
+    demand_date: str  # YYYY-MM-DD
+    qty: float
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class MrpRequirement(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    item_id: str
+    need_date: str
+    qty: float
+    level: int
+    parent_item_id: Optional[str] = None
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class PurchaseOrder(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    po_number: str
+    vendor_id: str
+    item_id: str
+    order_date: str
+    need_date: str
+    qty: float
+    status: str  # DRAFT/SENT/CONFIRMED/RECEIVED
+    sob_tag: str
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ProductionOrder(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    wo_number: str
+    item_id: str
+    prod_date: str
+    plan_qty: float
+    machine_id: Optional[str] = None
+    skill_id: Optional[str] = None
+    status: str  # PLANNED/RUNNING/COMPLETED
+    good_qty: Optional[float] = 0
+    scrap_qty: Optional[float] = 0
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Inventory(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    warehouse_id: str
+    item_id: str
+    qty: float
+    last_txn_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# ============ MASTER DATA CRUD APIs ============
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Mini-ERP API", "version": "1.0"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+# Plants
+@api_router.post("/plants", response_model=Plant)
+async def create_plant(plant: Plant):
+    doc = plant.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.plants.insert_one(doc)
+    return plant
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/plants", response_model=List[Plant])
+async def get_plants():
+    plants = await db.plants.find({}, {"_id": 0}).to_list(1000)
+    for p in plants:
+        if isinstance(p.get('created_ts'), str):
+            p['created_ts'] = datetime.fromisoformat(p['created_ts'])
+    return plants
 
-# Include the router in the main app
+# Customers
+@api_router.post("/customers", response_model=Customer)
+async def create_customer(customer: Customer):
+    doc = customer.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.customers.insert_one(doc)
+    return customer
+
+@api_router.get("/customers", response_model=List[Customer])
+async def get_customers():
+    customers = await db.customers.find({}, {"_id": 0}).to_list(1000)
+    for c in customers:
+        if isinstance(c.get('created_ts'), str):
+            c['created_ts'] = datetime.fromisoformat(c['created_ts'])
+    return customers
+
+# Vendors
+@api_router.post("/vendors", response_model=Vendor)
+async def create_vendor(vendor: Vendor):
+    doc = vendor.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.vendors.insert_one(doc)
+    return vendor
+
+@api_router.get("/vendors", response_model=List[Vendor])
+async def get_vendors():
+    vendors = await db.vendors.find({}, {"_id": 0}).to_list(1000)
+    for v in vendors:
+        if isinstance(v.get('created_ts'), str):
+            v['created_ts'] = datetime.fromisoformat(v['created_ts'])
+    return vendors
+
+# Items
+@api_router.post("/items", response_model=Item)
+async def create_item(item: Item):
+    doc = item.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.items.insert_one(doc)
+    return item
+
+@api_router.get("/items", response_model=List[Item])
+async def get_items():
+    items = await db.items.find({}, {"_id": 0}).to_list(1000)
+    for i in items:
+        if isinstance(i.get('created_ts'), str):
+            i['created_ts'] = datetime.fromisoformat(i['created_ts'])
+    return items
+
+# Item Vendor Sourcing
+@api_router.post("/item-sourcing", response_model=ItemVendorSourcing)
+async def create_item_sourcing(sourcing: ItemVendorSourcing):
+    doc = sourcing.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.item_sourcing.insert_one(doc)
+    return sourcing
+
+@api_router.get("/item-sourcing", response_model=List[ItemVendorSourcing])
+async def get_item_sourcing():
+    sourcing = await db.item_sourcing.find({}, {"_id": 0}).to_list(1000)
+    for s in sourcing:
+        if isinstance(s.get('created_ts'), str):
+            s['created_ts'] = datetime.fromisoformat(s['created_ts'])
+    return sourcing
+
+@api_router.get("/item-sourcing/item/{item_id}", response_model=List[ItemVendorSourcing])
+async def get_item_sourcing_by_item(item_id: str):
+    sourcing = await db.item_sourcing.find({"item_id": item_id}, {"_id": 0}).to_list(1000)
+    for s in sourcing:
+        if isinstance(s.get('created_ts'), str):
+            s['created_ts'] = datetime.fromisoformat(s['created_ts'])
+    return sourcing
+
+# BOMs
+@api_router.post("/boms", response_model=BOM)
+async def create_bom(bom: BOM):
+    doc = bom.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.boms.insert_one(doc)
+    return bom
+
+@api_router.get("/boms", response_model=List[BOM])
+async def get_boms():
+    boms = await db.boms.find({}, {"_id": 0}).to_list(1000)
+    for b in boms:
+        if isinstance(b.get('created_ts'), str):
+            b['created_ts'] = datetime.fromisoformat(b['created_ts'])
+    return boms
+
+@api_router.get("/boms/parent/{parent_id}", response_model=List[BOM])
+async def get_bom_by_parent(parent_id: str):
+    boms = await db.boms.find({"parent_item_id": parent_id}, {"_id": 0}).to_list(1000)
+    for b in boms:
+        if isinstance(b.get('created_ts'), str):
+            b['created_ts'] = datetime.fromisoformat(b['created_ts'])
+    return boms
+
+# Machines
+@api_router.post("/machines", response_model=Machine)
+async def create_machine(machine: Machine):
+    doc = machine.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.machines.insert_one(doc)
+    return machine
+
+@api_router.get("/machines", response_model=List[Machine])
+async def get_machines():
+    machines = await db.machines.find({}, {"_id": 0}).to_list(1000)
+    for m in machines:
+        if isinstance(m.get('created_ts'), str):
+            m['created_ts'] = datetime.fromisoformat(m['created_ts'])
+    return machines
+
+# Skills
+@api_router.post("/skills", response_model=Skill)
+async def create_skill(skill: Skill):
+    doc = skill.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.skills.insert_one(doc)
+    return skill
+
+@api_router.get("/skills", response_model=List[Skill])
+async def get_skills():
+    skills = await db.skills.find({}, {"_id": 0}).to_list(1000)
+    for s in skills:
+        if isinstance(s.get('created_ts'), str):
+            s['created_ts'] = datetime.fromisoformat(s['created_ts'])
+    return skills
+
+# ============ CORE WORKFLOW APIs ============
+
+# Monthly Schedule Upload
+class ScheduleUpload(BaseModel):
+    customer_id: str
+    item_id: str
+    month_year: str
+    qty: int
+
+@api_router.post("/schedule/upload")
+async def upload_schedule(schedules: List[ScheduleUpload]):
+    """Upload monthly schedules and auto-split to daily demand"""
+    result = {"uploaded": 0, "daily_created": 0}
+    
+    for schedule in schedules:
+        # Save monthly schedule
+        monthly_doc = {
+            "id": str(uuid.uuid4()),
+            "customer_id": schedule.customer_id,
+            "item_id": schedule.item_id,
+            "month_year": schedule.month_year,
+            "qty": schedule.qty,
+            "created_ts": datetime.now(timezone.utc).isoformat()
+        }
+        await db.customer_monthly_schedule.insert_one(monthly_doc)
+        result["uploaded"] += 1
+        
+        # Auto-split to daily demand
+        year, month = map(int, schedule.month_year.split('-'))
+        
+        # Get customer calendar for this month
+        start_date = f"{schedule.month_year}-01"
+        days_in_month = calendar.monthrange(year, month)[1]
+        end_date = f"{schedule.month_year}-{days_in_month:02d}"
+        
+        cal_records = await db.customer_calendar.find({
+            "customer_id": schedule.customer_id,
+            "date": {"$gte": start_date, "$lte": end_date},
+            "is_holiday": False
+        }, {"_id": 0}).to_list(1000)
+        
+        working_days = [rec['date'] for rec in cal_records]
+        
+        # If no calendar, use all days
+        if not working_days:
+            working_days = []
+            for day in range(1, days_in_month + 1):
+                date_obj = datetime(year, month, day)
+                # Skip weekends
+                if date_obj.weekday() < 5:
+                    working_days.append(date_obj.strftime('%Y-%m-%d'))
+        
+        if working_days:
+            daily_qty = schedule.qty / len(working_days)
+            
+            # Delete existing daily demand for this customer-item-month
+            await db.daily_demand.delete_many({
+                "customer_id": schedule.customer_id,
+                "item_id": schedule.item_id,
+                "demand_date": {"$gte": start_date, "$lte": end_date}
+            })
+            
+            # Create daily demand records
+            for work_date in working_days:
+                daily_doc = {
+                    "id": str(uuid.uuid4()),
+                    "customer_id": schedule.customer_id,
+                    "item_id": schedule.item_id,
+                    "demand_date": work_date,
+                    "qty": round(daily_qty, 2),
+                    "created_ts": datetime.now(timezone.utc).isoformat()
+                }
+                await db.daily_demand.insert_one(daily_doc)
+                result["daily_created"] += 1
+    
+    return result
+
+@api_router.get("/schedule/monthly", response_model=List[CustomerMonthlySchedule])
+async def get_monthly_schedules():
+    schedules = await db.customer_monthly_schedule.find({}, {"_id": 0}).to_list(1000)
+    for s in schedules:
+        if isinstance(s.get('created_ts'), str):
+            s['created_ts'] = datetime.fromisoformat(s['created_ts'])
+    return schedules
+
+@api_router.get("/schedule/daily", response_model=List[DailyDemand])
+async def get_daily_demand(start_date: Optional[str] = None, end_date: Optional[str] = None):
+    query = {}
+    if start_date and end_date:
+        query["demand_date"] = {"$gte": start_date, "$lte": end_date}
+    
+    demands = await db.daily_demand.find(query, {"_id": 0}).to_list(1000)
+    for d in demands:
+        if isinstance(d.get('created_ts'), str):
+            d['created_ts'] = datetime.fromisoformat(d['created_ts'])
+    return demands
+
+# MRP & BOM Explosion
+@api_router.post("/mrp/run")
+async def run_mrp():
+    """Run MRP explosion based on daily demand"""
+    # Clear previous MRP requirements
+    await db.mrp_requirements.delete_many({})
+    
+    # Get all daily demands
+    demands = await db.daily_demand.find({}, {"_id": 0}).to_list(1000)
+    
+    if not demands:
+        raise HTTPException(status_code=400, detail="No daily demand found. Upload schedules first.")
+    
+    # Get all BOMs
+    boms = await db.boms.find({}, {"_id": 0}).to_list(1000)
+    bom_dict = defaultdict(list)
+    for bom in boms:
+        bom_dict[bom['parent_item_id']].append(bom)
+    
+    # Get all item sourcing info
+    all_sourcing = await db.item_sourcing.find({}, {"_id": 0}).to_list(1000)
+    sourcing_dict = defaultdict(list)
+    for s in all_sourcing:
+        sourcing_dict[s['item_id']].append(s)
+    
+    requirements = []
+    
+    def explode_bom(item_id, qty, need_date_str, level, parent_id=None):
+        # Add requirement for this item
+        requirements.append({
+            "id": str(uuid.uuid4()),
+            "item_id": item_id,
+            "need_date": need_date_str,
+            "qty": qty,
+            "level": level,
+            "parent_item_id": parent_id,
+            "created_ts": datetime.now(timezone.utc).isoformat()
+        })
+        
+        # Check if item has BOM children
+        if item_id in bom_dict:
+            for bom in bom_dict[item_id]:
+                child_qty = qty * bom['qty_per']
+                
+                # Calculate child need date with lead time
+                sourcing = sourcing_dict.get(bom['child_item_id'], [])
+                lead_time = 0
+                if sourcing:
+                    lead_time = sourcing[0].get('lead_time_days', 0)
+                
+                need_date_obj = datetime.strptime(need_date_str, '%Y-%m-%d')
+                child_need_date = need_date_obj - timedelta(days=lead_time)
+                child_need_date_str = child_need_date.strftime('%Y-%m-%d')
+                
+                explode_bom(bom['child_item_id'], child_qty, child_need_date_str, level + 1, item_id)
+    
+    # Process each demand
+    for demand in demands:
+        explode_bom(demand['item_id'], demand['qty'], demand['demand_date'], 0)
+    
+    # Aggregate requirements by item and date
+    agg_dict = defaultdict(lambda: defaultdict(float))
+    for req in requirements:
+        key = (req['item_id'], req['need_date'], req['level'])
+        agg_dict[key]['qty'] += req['qty']
+        agg_dict[key]['item_id'] = req['item_id']
+        agg_dict[key]['need_date'] = req['need_date']
+        agg_dict[key]['level'] = req['level']
+        agg_dict[key]['parent_item_id'] = req.get('parent_item_id')
+    
+    # Insert aggregated requirements
+    final_reqs = []
+    for key, data in agg_dict.items():
+        doc = {
+            "id": str(uuid.uuid4()),
+            "item_id": data['item_id'],
+            "need_date": data['need_date'],
+            "qty": round(data['qty'], 2),
+            "level": data['level'],
+            "parent_item_id": data.get('parent_item_id'),
+            "created_ts": datetime.now(timezone.utc).isoformat()
+        }
+        final_reqs.append(doc)
+    
+    if final_reqs:
+        await db.mrp_requirements.insert_many(final_reqs)
+    
+    return {"status": "success", "requirements_created": len(final_reqs)}
+
+@api_router.get("/mrp/requirements", response_model=List[MrpRequirement])
+async def get_mrp_requirements():
+    reqs = await db.mrp_requirements.find({}, {"_id": 0}).to_list(1000)
+    for r in reqs:
+        if isinstance(r.get('created_ts'), str):
+            r['created_ts'] = datetime.fromisoformat(r['created_ts'])
+    return reqs
+
+# PO Generation
+@api_router.post("/procurement/generate-pos")
+async def generate_pos():
+    """Generate POs based on MRP requirements and SOB% allocation"""
+    # Clear previous POs
+    await db.purchase_orders.delete_many({})
+    
+    # Get MRP requirements
+    mrp_reqs = await db.mrp_requirements.find({}, {"_id": 0}).to_list(1000)
+    
+    if not mrp_reqs:
+        raise HTTPException(status_code=400, detail="No MRP requirements. Run MRP first.")
+    
+    # Get sourcing info
+    all_sourcing = await db.item_sourcing.find({}, {"_id": 0}).to_list(1000)
+    sourcing_dict = defaultdict(list)
+    for s in all_sourcing:
+        sourcing_dict[s['item_id']].append(s)
+    
+    po_counter = 1
+    pos_created = []
+    
+    for req in mrp_reqs:
+        sourcing_list = sourcing_dict.get(req['item_id'], [])
+        
+        for sourcing in sourcing_list:
+            if sourcing['mode'] in ['OUTSOURCE', 'HYBRID']:
+                # Calculate qty based on SOB%
+                po_qty = req['qty'] * (sourcing['sob_share_percent'] / 100)
+                
+                # Calculate order date
+                need_date_obj = datetime.strptime(req['need_date'], '%Y-%m-%d')
+                order_date_obj = need_date_obj - timedelta(days=sourcing['lead_time_days'])
+                order_date_str = order_date_obj.strftime('%Y-%m-%d')
+                
+                po_doc = {
+                    "id": str(uuid.uuid4()),
+                    "po_number": f"PO-{po_counter:06d}",
+                    "vendor_id": sourcing['vendor_id'],
+                    "item_id": req['item_id'],
+                    "order_date": order_date_str,
+                    "need_date": req['need_date'],
+                    "qty": round(po_qty, 2),
+                    "status": "DRAFT",
+                    "sob_tag": f"{sourcing['sob_share_percent']}%",
+                    "created_ts": datetime.now(timezone.utc).isoformat()
+                }
+                pos_created.append(po_doc)
+                po_counter += 1
+    
+    if pos_created:
+        await db.purchase_orders.insert_many(pos_created)
+    
+    return {"status": "success", "pos_created": len(pos_created)}
+
+@api_router.get("/procurement/pos", response_model=List[PurchaseOrder])
+async def get_purchase_orders():
+    pos = await db.purchase_orders.find({}, {"_id": 0}).to_list(1000)
+    for p in pos:
+        if isinstance(p.get('created_ts'), str):
+            p['created_ts'] = datetime.fromisoformat(p['created_ts'])
+    return pos
+
+# Production Planning
+@api_router.post("/production/plan")
+async def create_production_plan():
+    """Generate production orders for in-house items"""
+    # Clear previous production orders
+    await db.production_orders.delete_many({})
+    
+    # Get MRP requirements
+    mrp_reqs = await db.mrp_requirements.find({}, {"_id": 0}).to_list(1000)
+    
+    if not mrp_reqs:
+        raise HTTPException(status_code=400, detail="No MRP requirements. Run MRP first.")
+    
+    # Get sourcing info
+    all_sourcing = await db.item_sourcing.find({}, {"_id": 0}).to_list(1000)
+    sourcing_dict = defaultdict(list)
+    for s in all_sourcing:
+        sourcing_dict[s['item_id']].append(s)
+    
+    # Get machines and items
+    machines = await db.machines.find({}, {"_id": 0}).to_list(1000)
+    items = await db.items.find({}, {"_id": 0}).to_list(1000)
+    items_dict = {item['id']: item for item in items}
+    skills = await db.skills.find({}, {"_id": 0}).to_list(1000)
+    
+    wo_counter = 1
+    wos_created = []
+    
+    for req in mrp_reqs:
+        sourcing_list = sourcing_dict.get(req['item_id'], [])
+        
+        for sourcing in sourcing_list:
+            if sourcing['mode'] in ['INHOUSE', 'HYBRID']:
+                wo_qty = req['qty'] * (sourcing['sob_share_percent'] / 100)
+                
+                # Assign machine (simple round-robin)
+                machine = machines[wo_counter % len(machines)] if machines else None
+                skill = skills[0] if skills else None
+                
+                wo_doc = {
+                    "id": str(uuid.uuid4()),
+                    "wo_number": f"WO-{wo_counter:06d}",
+                    "item_id": req['item_id'],
+                    "prod_date": req['need_date'],
+                    "plan_qty": round(wo_qty, 2),
+                    "machine_id": machine['id'] if machine else None,
+                    "skill_id": skill['id'] if skill else None,
+                    "status": "PLANNED",
+                    "good_qty": 0,
+                    "scrap_qty": 0,
+                    "created_ts": datetime.now(timezone.utc).isoformat()
+                }
+                wos_created.append(wo_doc)
+                wo_counter += 1
+    
+    if wos_created:
+        await db.production_orders.insert_many(wos_created)
+    
+    return {"status": "success", "production_orders_created": len(wos_created)}
+
+@api_router.get("/production/orders", response_model=List[ProductionOrder])
+async def get_production_orders():
+    wos = await db.production_orders.find({}, {"_id": 0}).to_list(1000)
+    for w in wos:
+        if isinstance(w.get('created_ts'), str):
+            w['created_ts'] = datetime.fromisoformat(w['created_ts'])
+    return wos
+
+# Dashboard KPIs
+@api_router.get("/dashboard/kpis")
+async def get_dashboard_kpis():
+    # Count records
+    total_schedules = await db.customer_monthly_schedule.count_documents({})
+    total_daily_demands = await db.daily_demand.count_documents({})
+    total_mrp_reqs = await db.mrp_requirements.count_documents({})
+    total_pos = await db.purchase_orders.count_documents({})
+    total_wos = await db.production_orders.count_documents({})
+    
+    # Get items by category
+    items = await db.items.find({}, {"_id": 0}).to_list(1000)
+    fg_count = sum(1 for i in items if i.get('category') == 'FG')
+    rm_count = sum(1 for i in items if i.get('category') == 'RM')
+    sfg_count = sum(1 for i in items if i.get('category') == 'SFG')
+    
+    return {
+        "total_schedules": total_schedules,
+        "total_daily_demands": total_daily_demands,
+        "total_mrp_requirements": total_mrp_reqs,
+        "total_pos": total_pos,
+        "total_production_orders": total_wos,
+        "fg_items": fg_count,
+        "rm_items": rm_count,
+        "sfg_items": sfg_count
+    }
+
+# Customer Calendar
+@api_router.post("/customer-calendar", response_model=CustomerCalendar)
+async def create_customer_calendar(cal: CustomerCalendar):
+    doc = cal.model_dump()
+    await db.customer_calendar.insert_one(doc)
+    return cal
+
+@api_router.get("/customer-calendar/{customer_id}", response_model=List[CustomerCalendar])
+async def get_customer_calendar(customer_id: str):
+    cals = await db.customer_calendar.find({"customer_id": customer_id}, {"_id": 0}).to_list(1000)
+    return cals
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +715,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
