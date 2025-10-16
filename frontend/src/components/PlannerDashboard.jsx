@@ -245,12 +245,13 @@ const PlannerDashboard = () => {
           </CardHeader>
           <CardContent>
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-5 mb-6">
+              <TabsList className="grid w-full grid-cols-6 mb-6">
                 <TabsTrigger data-testid="tab-overview" value="overview">Overview</TabsTrigger>
                 <TabsTrigger data-testid="tab-schedule" value="schedule">Schedule Upload</TabsTrigger>
                 <TabsTrigger data-testid="tab-demand" value="demand">Daily Demand</TabsTrigger>
                 <TabsTrigger data-testid="tab-mrp" value="mrp">MRP</TabsTrigger>
                 <TabsTrigger data-testid="tab-procurement" value="procurement">Procurement</TabsTrigger>
+                <TabsTrigger data-testid="tab-production" value="production">Production</TabsTrigger>
               </TabsList>
 
               <TabsContent value="overview" data-testid="tab-content-overview">
