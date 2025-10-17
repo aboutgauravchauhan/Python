@@ -69,16 +69,26 @@ async def seed_database():
         {"id": "item-fg-001", "part_number": "BRK-ASM-001", "description": "Brake Assembly Complete", "category": "FG", "uom": "EA", "cycle_time_hrs": 0.5, "created_ts": datetime.now().isoformat()},
         {"id": "item-fg-002", "part_number": "ENG-MOUNT-001", "description": "Engine Mounting Bracket", "category": "FG", "uom": "EA", "cycle_time_hrs": 0.3, "created_ts": datetime.now().isoformat()},
         
-        # Semi-Finished Goods
+        # Semi-Finished Goods (can be make or buy)
         {"id": "item-sfg-001", "part_number": "BRK-PLATE-001", "description": "Brake Plate Machined", "category": "SFG", "uom": "EA", "cycle_time_hrs": 0.2, "created_ts": datetime.now().isoformat()},
         {"id": "item-sfg-002", "part_number": "BRK-CALIPER-001", "description": "Brake Caliper Housing", "category": "SFG", "uom": "EA", "cycle_time_hrs": 0.15, "created_ts": datetime.now().isoformat()},
         {"id": "item-sfg-003", "part_number": "MNT-BASE-001", "description": "Mounting Base Plate", "category": "SFG", "uom": "EA", "cycle_time_hrs": 0.1, "created_ts": datetime.now().isoformat()},
         
-        # Raw Materials
-        {"id": "item-rm-001", "part_number": "STL-PLATE-8MM", "description": "Steel Plate 8mm", "category": "RM", "uom": "KG", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
-        {"id": "item-rm-002", "part_number": "BOLT-M10-50", "description": "Bolt M10x50mm", "category": "RM", "uom": "EA", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
-        {"id": "item-rm-003", "part_number": "ALUM-BAR-50", "description": "Aluminum Bar 50mm", "category": "RM", "uom": "KG", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
-        {"id": "item-rm-004", "part_number": "WASHER-M10", "description": "Washer M10", "category": "RM", "uom": "EA", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()}
+        # Bought-Out Parts (must purchase only)
+        {"id": "item-bop-001", "part_number": "BOLT-M10-50", "description": "Bolt M10x50mm Grade 8.8", "category": "BOP", "uom": "EA", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        {"id": "item-bop-002", "part_number": "WASHER-M10", "description": "Washer M10 Hardened", "category": "BOP", "uom": "EA", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        {"id": "item-bop-003", "part_number": "BEARING-6205", "description": "Ball Bearing 6205-2RS", "category": "BOP", "uom": "EA", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        
+        # Raw Materials - Sheet
+        {"id": "item-rm-001", "part_number": "STL-SHEET-8MM", "description": "Steel Sheet 8mm CR4", "category": "RM-Sheet", "uom": "KG", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        {"id": "item-rm-002", "part_number": "ALUM-SHEET-3MM", "description": "Aluminum Sheet 3mm 5052", "category": "RM-Sheet", "uom": "KG", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        
+        # Raw Materials - Tube
+        {"id": "item-rm-003", "part_number": "STL-TUBE-50MM", "description": "Steel Tube 50mm OD x 3mm", "category": "RM-Tube", "uom": "MTR", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        
+        # Raw Materials - Bar
+        {"id": "item-rm-004", "part_number": "ALUM-BAR-50", "description": "Aluminum Bar 50mm Round 6061", "category": "RM-Bar", "uom": "KG", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()},
+        {"id": "item-rm-005", "part_number": "STL-BAR-25MM", "description": "Steel Bar 25mm Square EN8", "category": "RM-Bar", "uom": "KG", "cycle_time_hrs": 0, "created_ts": datetime.now().isoformat()}
     ]
     await db.items.insert_many(items)
     
