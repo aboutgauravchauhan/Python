@@ -89,7 +89,11 @@ const DailyDemandView = () => {
   const getCustomerName = (id) => customers.find(c => c.id === id)?.name || id;
   const getItemDesc = (id) => items.find(i => i.id === id)?.description || id;
 
-  const hasActiveFilters = Object.values(filters).some(v => v !== '');
+  const hasActiveFilters = filters.date !== '' || 
+    (filters.customer_id !== '' && filters.customer_id !== 'all') || 
+    (filters.item_id !== '' && filters.item_id !== 'all') || 
+    filters.qty_min !== '' || 
+    filters.qty_max !== '';
 
   return (
     <Card data-testid="daily-demand-card">
