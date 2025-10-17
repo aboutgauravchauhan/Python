@@ -18,8 +18,8 @@ const DailyDemandView = () => {
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({
     date: '',
-    customer_id: '',
-    item_id: '',
+    customer_id: 'all',
+    item_id: 'all',
     qty_min: '',
     qty_max: ''
   });
