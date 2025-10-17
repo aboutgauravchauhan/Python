@@ -309,6 +309,23 @@ async def get_bom_by_parent(parent_id: str):
             b['created_ts'] = datetime.fromisoformat(b['created_ts'])
     return boms
 
+@api_router.put("/boms/{bom_id}")
+async def update_bom(bom_id: str, bom_update: dict = Body(...)):
+    result = await db.boms.update_one(
+        {"id": bom_id},
+        {"$set": bom_update}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="BOM not found")
+    return {"status": "success", "message": "BOM updated"}
+
+@api_router.delete("/boms/{bom_id}")
+async def delete_bom(bom_id: str):
+    result = await db.boms.delete_one({"id": bom_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="BOM not found")
+    return {"status": "success", "message": "BOM deleted"}
+
 # Machines
 @api_router.post("/machines", response_model=Machine)
 async def create_machine(machine: Machine):
