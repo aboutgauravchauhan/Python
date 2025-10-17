@@ -153,7 +153,7 @@ const MrpView = () => {
                   <SelectValue placeholder="All items" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All items</SelectItem>
+                  <SelectItem value="all">All items</SelectItem>
                   {items.map(i => (
                     <SelectItem key={i.id} value={i.id}>{i.part_number}</SelectItem>
                   ))}
@@ -171,7 +171,7 @@ const MrpView = () => {
                   <SelectValue placeholder="All categories" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All categories</SelectItem>
+                  <SelectItem value="all">All categories</SelectItem>
                   {uniqueCategories.map(cat => (
                     <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                   ))}
@@ -199,7 +199,7 @@ const MrpView = () => {
                   <SelectValue placeholder="All levels" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All levels</SelectItem>
+                  <SelectItem value="all">All levels</SelectItem>
                   {[...Array(maxLevel + 1)].map((_, i) => (
                     <SelectItem key={i} value={i.toString()}>Level {i}</SelectItem>
                   ))}

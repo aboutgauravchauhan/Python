@@ -176,7 +176,7 @@ const ProductionView = () => {
                   <SelectValue placeholder="All items" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All items</SelectItem>
+                  <SelectItem value="all">All items</SelectItem>
                   {items.map(i => (
                     <SelectItem key={i.id} value={i.id}>{i.part_number}</SelectItem>
                   ))}
@@ -204,7 +204,7 @@ const ProductionView = () => {
                   <SelectValue placeholder="All statuses" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All statuses</SelectItem>
+                  <SelectItem value="all">All statuses</SelectItem>
                   {uniqueStatuses.map(s => (
                     <SelectItem key={s} value={s}>{s}</SelectItem>
                   ))}
@@ -224,7 +224,7 @@ const ProductionView = () => {
                   <SelectValue placeholder="All machines" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All machines</SelectItem>
+                  <SelectItem value="all">All machines</SelectItem>
                   {machines.map(m => (
                     <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
                   ))}
@@ -242,7 +242,7 @@ const ProductionView = () => {
                   <SelectValue placeholder="All skills" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All skills</SelectItem>
+                  <SelectItem value="all">All skills</SelectItem>
                   {skills.map(s => (
                     <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                   ))}
