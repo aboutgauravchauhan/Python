@@ -28,6 +28,7 @@ const SourcingMaster = () => {
   const [vendors, setVendors] = useState([]);
   const [editingSourcing, setEditingSourcing] = useState(null);
   const [deleteDialog, setDeleteDialog] = useState({ open: false, sourcingId: null });
+  const [selectedItem, setSelectedItem] = useState(null);
   const [newSourcing, setNewSourcing] = useState({
     item_id: '',
     vendor_id: '',
@@ -52,6 +53,49 @@ const SourcingMaster = () => {
       setVendors(vendorRes.data);
     } catch (error) {
       console.error('Error fetching data:', error);
+    }
+  };
+
+  // Get allowed modes based on item category
+  const getAllowedModes = (itemCategory) => {
+    if (!itemCategory) return ['OUTSOURCE'];
+    
+    if (itemCategory === 'BOP' || itemCategory.startsWith('RM-')) {
+      return ['OUTSOURCE']; // BOP and RM can only be purchased
+    } else if (itemCategory === 'SFG') {
+      return ['INHOUSE', 'OUTSOURCE', 'HYBRID']; // SFG can be make or buy
+    } else if (itemCategory === 'FG') {
+      return ['INHOUSE', 'OUTSOURCE', 'HYBRID']; // FG typically in-house but can be outsourced
+    }
+    return ['OUTSOURCE'];
+  };
+
+  // Handle item selection - validate and set default mode
+  const handleItemChange = (itemId) => {
+    const item = items.find(i => i.id === itemId);
+    setSelectedItem(item);
+    
+    const allowedModes = getAllowedModes(item?.category);
+    const defaultMode = allowedModes.includes('INHOUSE') ? 'INHOUSE' : 'OUTSOURCE';
+    
+    if (item?.category === 'BOP' || item?.category?.startsWith('RM-')) {
+      // For BOP and RM, force OUTSOURCE mode
+      setNewSourcing({ 
+        ...newSourcing, 
+        item_id: itemId, 
+        mode: 'OUTSOURCE',
+        vendor_id: '',
+        sob_share_percent: 100
+      });
+    } else {
+      setNewSourcing({ 
+        ...newSourcing, 
+        item_id: itemId,
+        mode: defaultMode
+      });
+      if (defaultMode === 'INHOUSE') {
+        handleModeChange(defaultMode);
+      }
     }
   };
 
@@ -99,6 +143,7 @@ const SourcingMaster = () => {
       await axios.post(`${API}/item-sourcing`, newSourcing);
       toast.success('Sourcing rule created successfully');
       setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
+      setSelectedItem(null);
       fetchData();
     } catch (error) {
       toast.error('Failed to create sourcing rule');
@@ -132,6 +177,11 @@ const SourcingMaster = () => {
     return item ? `${item.part_number} - ${item.description}` : id;
   };
 
+  const getItemCategory = (id) => {
+    const item = items.find(i => i.id === id);
+    return item?.category || 'N/A';
+  };
+
   const getVendorName = (id) => vendors.find(v => v.id === id)?.name || id;
 
   const getModeColor = (mode) => {
@@ -150,13 +200,8 @@ const SourcingMaster = () => {
     return acc;
   }, {});
 
-  const startEdit = (s) => {
-    setEditingSourcing({ ...s });
-  };
-
-  const cancelEdit = () => {
-    setEditingSourcing(null);
-  };
+  const allowedModes = selectedItem ? getAllowedModes(selectedItem.category) : ['OUTSOURCE'];
+  const isBOPorRM = selectedItem && (selectedItem.category === 'BOP' || selectedItem.category.startsWith('RM-'));
 
   return (
     <div className="space-y-6">
@@ -165,11 +210,16 @@ const SourcingMaster = () => {
         <div>
           <p className="font-medium text-blue-900">SOB% (Share of Business) Management</p>
           <p className="text-sm text-blue-700 mt-1">
-            <strong>Rules:</strong><br/>
-            • <strong>INHOUSE:</strong> Automatically uses internal vendor (METALMAN). Set SOB% for in-house share.<br/>
+            <strong>Category-Based Rules:</strong><br/>
+            • <strong>BOP (Bought-Out Parts):</strong> MUST be OUTSOURCE only - cannot be manufactured in-house<br/>
+            • <strong>RM-Sheet/Tube/Bar:</strong> MUST be OUTSOURCE only - raw materials purchased from vendors<br/>
+            • <strong>SFG (Semi-Finished):</strong> Can be INHOUSE, OUTSOURCE, or HYBRID (make or buy)<br/>
+            • <strong>FG (Finished Goods):</strong> Can be INHOUSE, OUTSOURCE, or HYBRID<br/>
+            <br/>
+            <strong>Mode Rules:</strong><br/>
+            • <strong>INHOUSE:</strong> Uses internal vendor (METALMAN). Set SOB% for in-house share.<br/>
             • <strong>OUTSOURCE:</strong> Select external vendor. Set SOB% for vendor allocation.<br/>
-            • <strong>HYBRID:</strong> Add multiple entries - one INHOUSE + one or more OUTSOURCE. Ensure total SOB% = 100%.<br/>
-            Example: INHOUSE 60% + Vendor A 30% + Vendor B 10% = 100%
+            • <strong>HYBRID:</strong> Add multiple entries (one INHOUSE + one or more OUTSOURCE). Total SOB% must = 100%.
           </p>
         </div>
       </div>
@@ -177,7 +227,7 @@ const SourcingMaster = () => {
       <Card data-testid="sourcing-create-card">
         <CardHeader>
           <CardTitle>Add/Update Sourcing Rule</CardTitle>
-          <CardDescription>Set vendor share percentage (SOB%) and sourcing mode</CardDescription>
+          <CardDescription>Set vendor share percentage (SOB%) based on item category</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
@@ -186,7 +236,7 @@ const SourcingMaster = () => {
               <Select
                 data-testid="select-sourcing-item"
                 value={newSourcing.item_id}
-                onValueChange={(value) => setNewSourcing({ ...newSourcing, item_id: value })}
+                onValueChange={handleItemChange}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select item" />
@@ -194,11 +244,16 @@ const SourcingMaster = () => {
                 <SelectContent>
                   {items.map(item => (
                     <SelectItem key={item.id} value={item.id}>
-                      {item.part_number} - {item.description}
+                      [{item.category}] {item.part_number} - {item.description}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {selectedItem && (
+                <p className="text-xs text-slate-500 mt-1">
+                  Category: <strong>{selectedItem.category}</strong>
+                </p>
+              )}
             </div>
 
             <div>
@@ -207,16 +262,22 @@ const SourcingMaster = () => {
                 data-testid="select-sourcing-mode"
                 value={newSourcing.mode}
                 onValueChange={handleModeChange}
+                disabled={isBOPorRM}
               >
-                <SelectTrigger>
+                <SelectTrigger className={isBOPorRM ? 'bg-slate-100' : ''}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="INHOUSE">In-house (METALMAN)</SelectItem>
-                  <SelectItem value="OUTSOURCE">Outsource</SelectItem>
-                  <SelectItem value="HYBRID">Hybrid (In-house + Outsource)</SelectItem>
+                  {allowedModes.includes('INHOUSE') && <SelectItem value="INHOUSE">In-house (METALMAN)</SelectItem>}
+                  {allowedModes.includes('OUTSOURCE') && <SelectItem value="OUTSOURCE">Outsource</SelectItem>}
+                  {allowedModes.includes('HYBRID') && <SelectItem value="HYBRID">Hybrid (In-house + Outsource)</SelectItem>}
                 </SelectContent>
               </Select>
+              {isBOPorRM && (
+                <p className="text-xs text-orange-600 mt-1">
+                  {selectedItem.category === 'BOP' ? 'BOP must be purchased' : 'Raw materials must be purchased'}
+                </p>
+              )}
             </div>
 
             {newSourcing.mode !== 'INHOUSE' && (
@@ -290,6 +351,7 @@ const SourcingMaster = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Item</TableHead>
+                  <TableHead>Category</TableHead>
                   <TableHead>Mode</TableHead>
                   <TableHead>Vendor</TableHead>
                   <TableHead className="text-right">
@@ -312,6 +374,9 @@ const SourcingMaster = () => {
                   return (
                     <TableRow key={s.id} data-testid={`sourcing-row-${s.id}`}>
                       <TableCell className="font-medium text-sm">{getItemInfo(s.item_id)}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{getItemCategory(s.item_id)}</Badge>
+                      </TableCell>
                       <TableCell>
                         <Badge className={getModeColor(s.mode)}>{s.mode}</Badge>
                       </TableCell>

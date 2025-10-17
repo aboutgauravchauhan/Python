@@ -18,7 +18,7 @@ const ItemMaster = () => {
   const [newItem, setNewItem] = useState({
     part_number: '',
     description: '',
-    category: 'RM',
+    category: 'RM-Bar',
     uom: 'EA',
     cycle_time_hrs: 0
   });
@@ -45,7 +45,7 @@ const ItemMaster = () => {
     try {
       await axios.post(`${API}/items`, newItem);
       toast.success('Item created successfully');
-      setNewItem({ part_number: '', description: '', category: 'RM', uom: 'EA', cycle_time_hrs: 0 });
+      setNewItem({ part_number: '', description: '', category: 'RM-Bar', uom: 'EA', cycle_time_hrs: 0 });
       fetchItems();
     } catch (error) {
       toast.error('Failed to create item');
@@ -56,17 +56,42 @@ const ItemMaster = () => {
     switch (category) {
       case 'FG': return 'bg-green-100 text-green-800';
       case 'SFG': return 'bg-orange-100 text-orange-800';
-      case 'RM': return 'bg-blue-100 text-blue-800';
+      case 'BOP': return 'bg-purple-100 text-purple-800';
+      case 'RM-Sheet': return 'bg-blue-100 text-blue-800';
+      case 'RM-Tube': return 'bg-cyan-100 text-cyan-800';
+      case 'RM-Bar': return 'bg-indigo-100 text-indigo-800';
       default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getCategoryDescription = (category) => {
+    switch (category) {
+      case 'FG': return 'Finished Goods';
+      case 'SFG': return 'Semi-Finished (Make/Buy)';
+      case 'BOP': return 'Bought-Out Parts (Buy Only)';
+      case 'RM-Sheet': return 'Raw Material - Sheet';
+      case 'RM-Tube': return 'Raw Material - Tube';
+      case 'RM-Bar': return 'Raw Material - Bar';
+      default: return category;
     }
   };
 
   return (
     <div className="space-y-6">
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <p className="font-medium text-blue-900 mb-2">Item Category Guidelines</p>
+        <div className="text-sm text-blue-700 space-y-1">
+          <p>• <strong>FG (Finished Goods):</strong> Final products sold to customers</p>
+          <p>• <strong>SFG (Semi-Finished):</strong> Can be manufactured in-house OR purchased from vendors</p>
+          <p>• <strong>BOP (Bought-Out Parts):</strong> MUST be purchased from vendors only (no in-house manufacturing)</p>
+          <p>• <strong>RM-Sheet/Tube/Bar:</strong> Raw materials purchased from vendors</p>
+        </div>
+      </div>
+
       <Card data-testid="item-create-card">
         <CardHeader>
           <CardTitle>Add New Item</CardTitle>
-          <CardDescription>Create a new item (RM/SFG/FG)</CardDescription>
+          <CardDescription>Create a new item with appropriate category</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
@@ -101,9 +126,12 @@ const ItemMaster = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="FG">FG (Finished Goods)</SelectItem>
-                  <SelectItem value="SFG">SFG (Semi-Finished)</SelectItem>
-                  <SelectItem value="RM">RM (Raw Material)</SelectItem>
+                  <SelectItem value="FG">FG - Finished Goods</SelectItem>
+                  <SelectItem value="SFG">SFG - Semi-Finished (Make/Buy)</SelectItem>
+                  <SelectItem value="BOP">BOP - Bought-Out Parts (Buy Only)</SelectItem>
+                  <SelectItem value="RM-Sheet">RM-Sheet - Raw Material Sheet</SelectItem>
+                  <SelectItem value="RM-Tube">RM-Tube - Raw Material Tube</SelectItem>
+                  <SelectItem value="RM-Bar">RM-Bar - Raw Material Bar</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -160,7 +188,9 @@ const ItemMaster = () => {
                     <TableCell className="font-medium">{item.part_number}</TableCell>
                     <TableCell>{item.description}</TableCell>
                     <TableCell>
-                      <Badge className={getCategoryColor(item.category)}>{item.category}</Badge>
+                      <Badge className={getCategoryColor(item.category)} title={getCategoryDescription(item.category)}>
+                        {item.category}
+                      </Badge>
                     </TableCell>
                     <TableCell>{item.uom}</TableCell>
                     <TableCell>{item.cycle_time_hrs || 0} hrs</TableCell>
