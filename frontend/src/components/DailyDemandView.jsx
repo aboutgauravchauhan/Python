@@ -158,7 +158,7 @@ const DailyDemandView = () => {
                   <SelectValue placeholder="All items" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All items</SelectItem>
+                  <SelectItem value="all">All items</SelectItem>
                   {items.map(i => (
                     <SelectItem key={i.id} value={i.id}>{i.part_number} - {i.description}</SelectItem>
                   ))}
