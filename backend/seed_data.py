@@ -130,22 +130,24 @@ async def seed_database():
         # Brake Assembly BOM
         {"id": "bom-001", "parent_item_id": "item-fg-001", "child_item_id": "item-sfg-001", "qty_per": 1, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
         {"id": "bom-002", "parent_item_id": "item-fg-001", "child_item_id": "item-sfg-002", "qty_per": 2, "operation_seq": 2, "vendor_id": None, "created_ts": datetime.now().isoformat()},
-        {"id": "bom-003", "parent_item_id": "item-fg-001", "child_item_id": "item-rm-002", "qty_per": 4, "operation_seq": 3, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-003", "parent_item_id": "item-fg-001", "child_item_id": "item-bop-001", "qty_per": 4, "operation_seq": 3, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-004", "parent_item_id": "item-fg-001", "child_item_id": "item-bop-003", "qty_per": 2, "operation_seq": 4, "vendor_id": None, "created_ts": datetime.now().isoformat()},
         
-        # Brake Plate BOM
-        {"id": "bom-004", "parent_item_id": "item-sfg-001", "child_item_id": "item-rm-001", "qty_per": 2.5, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        # Brake Plate SFG BOM
+        {"id": "bom-005", "parent_item_id": "item-sfg-001", "child_item_id": "item-rm-001", "qty_per": 2.5, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
         
-        # Brake Caliper BOM
-        {"id": "bom-005", "parent_item_id": "item-sfg-002", "child_item_id": "item-rm-003", "qty_per": 1.8, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
-        {"id": "bom-006", "parent_item_id": "item-sfg-002", "child_item_id": "item-rm-002", "qty_per": 2, "operation_seq": 2, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        # Brake Caliper SFG BOM
+        {"id": "bom-006", "parent_item_id": "item-sfg-002", "child_item_id": "item-rm-004", "qty_per": 1.8, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-007", "parent_item_id": "item-sfg-002", "child_item_id": "item-bop-001", "qty_per": 2, "operation_seq": 2, "vendor_id": None, "created_ts": datetime.now().isoformat()},
         
         # Engine Mount BOM
-        {"id": "bom-007", "parent_item_id": "item-fg-002", "child_item_id": "item-sfg-003", "qty_per": 1, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
-        {"id": "bom-008", "parent_item_id": "item-fg-002", "child_item_id": "item-rm-002", "qty_per": 6, "operation_seq": 2, "vendor_id": None, "created_ts": datetime.now().isoformat()},
-        {"id": "bom-009", "parent_item_id": "item-fg-002", "child_item_id": "item-rm-004", "qty_per": 6, "operation_seq": 3, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-008", "parent_item_id": "item-fg-002", "child_item_id": "item-sfg-003", "qty_per": 1, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-009", "parent_item_id": "item-fg-002", "child_item_id": "item-bop-001", "qty_per": 6, "operation_seq": 2, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-010", "parent_item_id": "item-fg-002", "child_item_id": "item-bop-002", "qty_per": 6, "operation_seq": 3, "vendor_id": None, "created_ts": datetime.now().isoformat()},
         
-        # Mounting Base BOM
-        {"id": "bom-010", "parent_item_id": "item-sfg-003", "child_item_id": "item-rm-001", "qty_per": 3.2, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()}
+        # Mounting Base SFG BOM
+        {"id": "bom-011", "parent_item_id": "item-sfg-003", "child_item_id": "item-rm-001", "qty_per": 3.2, "operation_seq": 1, "vendor_id": None, "created_ts": datetime.now().isoformat()},
+        {"id": "bom-012", "parent_item_id": "item-sfg-003", "child_item_id": "item-rm-003", "qty_per": 0.5, "operation_seq": 2, "vendor_id": None, "created_ts": datetime.now().isoformat()}
     ]
     await db.boms.insert_many(boms)
     
