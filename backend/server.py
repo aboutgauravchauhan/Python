@@ -472,6 +472,16 @@ async def get_daily_demand(start_date: Optional[str] = None, end_date: Optional[
             d['created_ts'] = datetime.fromisoformat(d['created_ts'])
     return demands
 
+@api_router.put("/schedule/daily/{demand_id}")
+async def update_daily_demand(demand_id: str, update_data: dict = Body(...)):
+    result = await db.daily_demand.update_one(
+        {"id": demand_id},
+        {"$set": update_data}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Daily demand not found")
+    return {"status": "success", "message": "Daily demand updated"}
+
 # MRP & BOM Explosion
 @api_router.post("/mrp/run")
 async def run_mrp():
