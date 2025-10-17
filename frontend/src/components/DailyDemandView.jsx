@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Calendar, Filter, X } from 'lucide-react';
+import { Calendar, Filter, X, Pencil, Save, RefreshCw } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -16,6 +17,8 @@ const DailyDemandView = () => {
   const [customers, setCustomers] = useState([]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState(null);
+  const [editValue, setEditValue] = useState(0);
   const [filters, setFilters] = useState({
     date: '',
     customer_id: 'all',
@@ -86,6 +89,32 @@ const DailyDemandView = () => {
     });
   };
 
+  const startEdit = (demand) => {
+    setEditingId(demand.id);
+    setEditValue(demand.qty);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditValue(0);
+  };
+
+  const saveEdit = async (demandId) => {
+    if (editValue <= 0) {
+      toast.error('Quantity must be greater than 0');
+      return;
+    }
+
+    try {
+      await axios.put(`${API}/schedule/daily/${demandId}`, { qty: editValue });
+      toast.success('Demand quantity updated successfully');
+      setEditingId(null);
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to update demand');
+    }
+  };
+
   const getCustomerName = (id) => customers.find(c => c.id === id)?.name || id;
   const getItemDesc = (id) => items.find(i => i.id === id)?.description || id;
 
@@ -102,16 +131,22 @@ const DailyDemandView = () => {
           <div className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-slate-600" />
             <div>
-              <CardTitle>Daily Demand Schedule</CardTitle>
-              <CardDescription>Auto-generated from monthly schedules (excludes holidays)</CardDescription>
+              <CardTitle>Daily Demand Schedule (Editable)</CardTitle>
+              <CardDescription>Auto-generated from monthly schedules - Edit quantities based on customer voice</CardDescription>
             </div>
           </div>
-          {hasActiveFilters && (
-            <Button variant="outline" size="sm" onClick={clearFilters} data-testid="clear-filters-btn">
-              <X className="w-4 h-4 mr-2" />
-              Clear Filters
+          <div className="flex gap-2">
+            {hasActiveFilters && (
+              <Button variant="outline" size="sm" onClick={clearFilters} data-testid="clear-filters-btn">
+                <X className="w-4 h-4 mr-2" />
+                Clear Filters
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={fetchData} data-testid="refresh-btn">
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Refresh
             </Button>
-          )}
+          </div>
         </div>
       </CardHeader>
       <CardContent>
@@ -194,6 +229,12 @@ const DailyDemandView = () => {
           </div>
         </div>
 
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+          <p className="text-sm text-blue-800">
+            <strong>Customer Voice Flexibility:</strong> Edit quantities directly based on customer requests. Changes will be reflected when you run MRP.
+          </p>
+        </div>
+
         {loading ? (
           <div className="text-center py-8 text-slate-500">Loading...</div>
         ) : filteredDemands.length === 0 ? (
@@ -213,6 +254,7 @@ const DailyDemandView = () => {
                     <TableHead>Customer</TableHead>
                     <TableHead>Item</TableHead>
                     <TableHead className="text-right">Quantity</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -221,7 +263,35 @@ const DailyDemandView = () => {
                       <TableCell className="font-medium">{demand.demand_date}</TableCell>
                       <TableCell>{getCustomerName(demand.customer_id)}</TableCell>
                       <TableCell>{getItemDesc(demand.item_id)}</TableCell>
-                      <TableCell className="text-right font-semibold">{demand.qty}</TableCell>
+                      <TableCell className="text-right">
+                        {editingId === demand.id ? (
+                          <Input
+                            type="number"
+                            value={editValue}
+                            onChange={(e) => setEditValue(parseFloat(e.target.value))}
+                            className="w-24 h-8 text-right"
+                            autoFocus
+                          />
+                        ) : (
+                          <span className="font-semibold">{demand.qty}</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {editingId === demand.id ? (
+                          <div className="flex items-center justify-end gap-2">
+                            <Button size="sm" onClick={() => saveEdit(demand.id)} className="h-8">
+                              <Save className="w-3 h-3" />
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={cancelEdit} className="h-8">
+                              <X className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button size="sm" variant="ghost" onClick={() => startEdit(demand)} data-testid={`edit-demand-${demand.id}`}>
+                            <Pencil className="w-4 h-4 text-blue-600" />
+                          </Button>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

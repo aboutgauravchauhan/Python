@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { FileText, Building, Filter, X } from 'lucide-react';
+import { FileText, Building, Filter, X, Truck } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -112,6 +112,7 @@ const ProcurementView = () => {
   };
 
   const getVendorName = (id) => vendors.find(v => v.id === id)?.name || id;
+  const getVendorInfo = (id) => vendors.find(v => v.id === id) || {};
   const getItemInfo = (id) => {
     const item = items.find(i => i.id === id);
     return item ? `${item.part_number} - ${item.description}` : id;
@@ -137,8 +138,8 @@ const ProcurementView = () => {
           <div className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-slate-600" />
             <div>
-              <CardTitle>Purchase Orders</CardTitle>
-              <CardDescription>Generated POs with SOB% allocation and lead times</CardDescription>
+              <CardTitle>Purchase Orders with Milk Run Details</CardTitle>
+              <CardDescription>Generated POs with SOB% allocation, lead times, and milk run schedules</CardDescription>
             </div>
           </div>
           {hasActiveFilters && (
@@ -196,6 +197,7 @@ const ProcurementView = () => {
                   <SelectValue placeholder="All items" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="all">All items</SelectItem>
                   {items.map(i => (
                     <SelectItem key={i.id} value={i.id}>{i.part_number}</SelectItem>
                   ))}
@@ -299,31 +301,49 @@ const ProcurementView = () => {
                     <TableHead>Need Date</TableHead>
                     <TableHead className="text-right">Quantity</TableHead>
                     <TableHead>SOB%</TableHead>
+                    <TableHead>
+                      <div className="flex items-center gap-1">
+                        <Truck className="w-4 h-4" />
+                        Milk Run
+                      </div>
+                    </TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredPos.map((po) => (
-                    <TableRow key={po.id} data-testid={`po-row-${po.id}`}>
-                      <TableCell className="font-medium">{po.po_number}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Building className="w-4 h-4 text-slate-400" />
-                          {getVendorName(po.vendor_id)}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm">{getItemInfo(po.item_id)}</TableCell>
-                      <TableCell>{po.order_date}</TableCell>
-                      <TableCell>{po.need_date}</TableCell>
-                      <TableCell className="text-right font-semibold">{po.qty}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="bg-blue-50">{po.sob_tag}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={getStatusColor(po.status)}>{po.status}</Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {filteredPos.map((po) => {
+                    const vendorInfo = getVendorInfo(po.vendor_id);
+                    return (
+                      <TableRow key={po.id} data-testid={`po-row-${po.id}`}>
+                        <TableCell className="font-medium">{po.po_number}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Building className="w-4 h-4 text-slate-400" />
+                            <div>
+                              <div>{getVendorName(po.vendor_id)}</div>
+                              <div className="text-xs text-slate-500">{vendorInfo.type}</div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm">{getItemInfo(po.item_id)}</TableCell>
+                        <TableCell>{po.order_date}</TableCell>
+                        <TableCell>{po.need_date}</TableCell>
+                        <TableCell className="text-right font-semibold">{po.qty}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="bg-blue-50">{po.sob_tag}</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="bg-green-50 text-green-700">
+                            <Truck className="w-3 h-3 mr-1" />
+                            {vendorInfo.milk_run_freq || 'N/A'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge className={getStatusColor(po.status)}>{po.status}</Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
