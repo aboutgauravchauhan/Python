@@ -1,0 +1,249 @@
+import { useState, useEffect } from 'react';
+import axios from 'axios';
+import { Plus, Pencil, TrendingUp, AlertCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { toast } from 'sonner';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+const SourcingMaster = () => {
+  const [sourcing, setSourcing] = useState([]);
+  const [items, setItems] = useState([]);
+  const [vendors, setVendors] = useState([]);
+  const [newSourcing, setNewSourcing] = useState({
+    item_id: '',
+    vendor_id: '',
+    mode: 'OUTSOURCE',
+    sob_share_percent: 100,
+    lead_time_days: 3
+  });
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [sourcingRes, itemRes, vendorRes] = await Promise.all([
+        axios.get(`${API}/item-sourcing`),
+        axios.get(`${API}/items`),
+        axios.get(`${API}/vendors`)
+      ]);
+      setSourcing(sourcingRes.data);
+      setItems(itemRes.data);
+      setVendors(vendorRes.data);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    }
+  };
+
+  const handleCreate = async () => {
+    if (!newSourcing.item_id || !newSourcing.vendor_id) {
+      toast.error('Item and vendor are required');
+      return;
+    }
+
+    if (newSourcing.sob_share_percent <= 0 || newSourcing.sob_share_percent > 100) {
+      toast.error('SOB% must be between 1 and 100');
+      return;
+    }
+
+    try {
+      await axios.post(`${API}/item-sourcing`, newSourcing);
+      toast.success('Sourcing rule created/updated successfully');
+      setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to create sourcing rule');
+    }
+  };
+
+  const getItemInfo = (id) => {
+    const item = items.find(i => i.id === id);
+    return item ? `${item.part_number} - ${item.description}` : id;
+  };
+
+  const getVendorName = (id) => vendors.find(v => v.id === id)?.name || id;
+
+  const getModeColor = (mode) => {
+    switch (mode) {
+      case 'INHOUSE': return 'bg-blue-100 text-blue-800';
+      case 'OUTSOURCE': return 'bg-green-100 text-green-800';
+      case 'HYBRID': return 'bg-purple-100 text-purple-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  // Group by item to show SOB% totals
+  const groupedSourcing = sourcing.reduce((acc, s) => {
+    if (!acc[s.item_id]) acc[s.item_id] = [];
+    acc[s.item_id].push(s);
+    return acc;
+  }, {});
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-start gap-3">
+        <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5" />
+        <div>
+          <p className="font-medium text-blue-900">SOB% (Share of Business) Management</p>
+          <p className="text-sm text-blue-700">Define vendor allocation percentages for each item. Total SOB% per item should equal 100%. Changes affect future PO generation.</p>
+        </div>
+      </div>
+
+      <Card data-testid="sourcing-create-card">
+        <CardHeader>
+          <CardTitle>Add/Update Sourcing Rule</CardTitle>
+          <CardDescription>Set vendor share percentage (SOB%) and sourcing mode</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Item</label>
+              <Select
+                data-testid="select-sourcing-item"
+                value={newSourcing.item_id}
+                onValueChange={(value) => setNewSourcing({ ...newSourcing, item_id: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select item" />
+                </SelectTrigger>
+                <SelectContent>
+                  {items.map(item => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.part_number} - {item.description}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-2 block">Vendor</label>
+              <Select
+                data-testid="select-sourcing-vendor"
+                value={newSourcing.vendor_id}
+                onValueChange={(value) => setNewSourcing({ ...newSourcing, vendor_id: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select vendor" />
+                </SelectTrigger>
+                <SelectContent>
+                  {vendors.map(vendor => (
+                    <SelectItem key={vendor.id} value={vendor.id}>
+                      {vendor.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-2 block">Mode</label>
+              <Select
+                data-testid="select-sourcing-mode"
+                value={newSourcing.mode}
+                onValueChange={(value) => setNewSourcing({ ...newSourcing, mode: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="INHOUSE">In-house</SelectItem>
+                  <SelectItem value="OUTSOURCE">Outsource</SelectItem>
+                  <SelectItem value="HYBRID">Hybrid</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-2 block">SOB Share %</label>
+              <Input
+                data-testid="input-sob-percent"
+                type="number"
+                min="1"
+                max="100"
+                value={newSourcing.sob_share_percent}
+                onChange={(e) => setNewSourcing({ ...newSourcing, sob_share_percent: parseFloat(e.target.value) })}
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-2 block">Lead Time (days)</label>
+              <Input
+                data-testid="input-lead-time"
+                type="number"
+                min="0"
+                value={newSourcing.lead_time_days}
+                onChange={(e) => setNewSourcing({ ...newSourcing, lead_time_days: parseInt(e.target.value) })}
+              />
+            </div>
+          </div>
+
+          <Button data-testid="create-sourcing-btn" onClick={handleCreate} className="w-full bg-purple-600 hover:bg-purple-700">
+            <Plus className="w-4 h-4 mr-2" />
+            Add Sourcing Rule
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card data-testid="sourcing-list-card">
+        <CardHeader>
+          <CardTitle>Item-Vendor Sourcing Matrix ({sourcing.length} rules)</CardTitle>
+          <CardDescription>Complete sourcing configuration with SOB% allocation</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-auto max-h-[500px]">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Item</TableHead>
+                  <TableHead>Vendor</TableHead>
+                  <TableHead>Mode</TableHead>
+                  <TableHead className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <TrendingUp className="w-4 h-4" />
+                      SOB%
+                    </div>
+                  </TableHead>
+                  <TableHead>Lead Time</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sourcing.map((s) => {
+                  const itemSourcing = groupedSourcing[s.item_id] || [];
+                  const totalSOB = itemSourcing.reduce((sum, src) => sum + src.sob_share_percent, 0);
+                  const isSOBValid = Math.abs(totalSOB - 100) < 0.01;
+
+                  return (
+                    <TableRow key={s.id} data-testid={`sourcing-row-${s.id}`}>
+                      <TableCell className="font-medium">{getItemInfo(s.item_id)}</TableCell>
+                      <TableCell>{getVendorName(s.vendor_id)}</TableCell>
+                      <TableCell>
+                        <Badge className={getModeColor(s.mode)}>{s.mode}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <span className={`font-bold ${!isSOBValid ? 'text-red-600' : 'text-green-600'}`}>
+                          {s.sob_share_percent}%
+                        </span>
+                      </TableCell>
+                      <TableCell>{s.lead_time_days} days</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default SourcingMaster;
