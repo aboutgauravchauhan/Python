@@ -177,6 +177,35 @@ async def seed_database():
     ]
     await db.warehouses.insert_many(warehouses)
     
+    # Initial Inventory with safety stock
+    inventory_data = [
+        # FG items at Plant warehouse
+        {"id": "inv-001", "warehouse_id": "wh-001", "item_id": "item-fg-001", "qty": 150, "allocated": 50, "safety_stock": 50, "reorder_point": 75, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-002", "warehouse_id": "wh-001", "item_id": "item-fg-002", "qty": 200, "allocated": 30, "safety_stock": 40, "reorder_point": 60, "last_txn_ts": datetime.now().isoformat()},
+        
+        # SFG items at Plant warehouse
+        {"id": "inv-003", "warehouse_id": "wh-001", "item_id": "item-sfg-001", "qty": 300, "allocated": 100, "safety_stock": 80, "reorder_point": 120, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-004", "warehouse_id": "wh-001", "item_id": "item-sfg-002", "qty": 250, "allocated": 80, "safety_stock": 60, "reorder_point": 90, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-005", "warehouse_id": "wh-001", "item_id": "item-sfg-003", "qty": 180, "allocated": 40, "safety_stock": 50, "reorder_point": 75, "last_txn_ts": datetime.now().isoformat()},
+        
+        # BOP items at Plant warehouse
+        {"id": "inv-006", "warehouse_id": "wh-001", "item_id": "item-bop-001", "qty": 5000, "allocated": 1500, "safety_stock": 1000, "reorder_point": 2000, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-007", "warehouse_id": "wh-001", "item_id": "item-bop-002", "qty": 4500, "allocated": 1000, "safety_stock": 800, "reorder_point": 1500, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-008", "warehouse_id": "wh-001", "item_id": "item-bop-003", "qty": 30, "allocated": 10, "safety_stock": 50, "reorder_point": 75, "last_txn_ts": datetime.now().isoformat()},  # Low stock
+        
+        # RM items at Plant warehouse
+        {"id": "inv-009", "warehouse_id": "wh-001", "item_id": "item-rm-001", "qty": 800, "allocated": 200, "safety_stock": 300, "reorder_point": 450, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-010", "warehouse_id": "wh-001", "item_id": "item-rm-002", "qty": 450, "allocated": 100, "safety_stock": 150, "reorder_point": 225, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-011", "warehouse_id": "wh-001", "item_id": "item-rm-003", "qty": 120, "allocated": 30, "safety_stock": 100, "reorder_point": 150, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-012", "warehouse_id": "wh-001", "item_id": "item-rm-004", "qty": 350, "allocated": 80, "safety_stock": 120, "reorder_point": 180, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-013", "warehouse_id": "wh-001", "item_id": "item-rm-005", "qty": 280, "allocated": 60, "safety_stock": 100, "reorder_point": 150, "last_txn_ts": datetime.now().isoformat()},
+        
+        # Remote JIT warehouse (for remote vendors)
+        {"id": "inv-014", "warehouse_id": "wh-002", "item_id": "item-bop-001", "qty": 2000, "allocated": 500, "safety_stock": 500, "reorder_point": 1000, "last_txn_ts": datetime.now().isoformat()},
+        {"id": "inv-015", "warehouse_id": "wh-002", "item_id": "item-rm-001", "qty": 400, "allocated": 100, "safety_stock": 200, "reorder_point": 300, "last_txn_ts": datetime.now().isoformat()}
+    ]
+    await db.inventory.insert_many(inventory_data)
+    
     print("✓ Master data seeded successfully")
     print(f"  - {len(customers)} customers")
     print(f"  - {len(vendors)} vendors (including METALMAN)")
@@ -184,6 +213,7 @@ async def seed_database():
     print(f"  - {len(boms)} BOM records")
     print(f"  - {len(machines)} machines")
     print(f"  - {len(skills)} skills")
+    print(f"  - {len(inventory_data)} inventory records with safety stock")
     
     client.close()
 
