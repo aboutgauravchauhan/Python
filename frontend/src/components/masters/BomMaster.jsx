@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Plus, Pencil, Trash2, GitBranch, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, GitBranch, AlertCircle, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -8,6 +8,16 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -15,6 +25,9 @@ const API = `${BACKEND_URL}/api`;
 const BomMaster = () => {
   const [boms, setBoms] = useState([]);
   const [items, setItems] = useState([]);
+  const [expandedItems, setExpandedItems] = useState({});
+  const [editingBom, setEditingBom] = useState(null);
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, bomId: null });
   const [newBom, setNewBom] = useState({
     parent_item_id: '',
     child_item_id: '',
@@ -60,6 +73,31 @@ const BomMaster = () => {
     }
   };
 
+  const handleUpdate = async (bomId) => {
+    const bom = boms.find(b => b.id === bomId);
+    if (!bom) return;
+
+    try {
+      await axios.put(`${API}/boms/${bomId}`, editingBom);
+      toast.success('BOM entry updated successfully');
+      setEditingBom(null);
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to update BOM entry');
+    }
+  };
+
+  const handleDelete = async (bomId) => {
+    try {
+      await axios.delete(`${API}/boms/${bomId}`);
+      toast.success('BOM entry deleted successfully');
+      setDeleteDialog({ open: false, bomId: null });
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to delete BOM entry');
+    }
+  };
+
   const getItemInfo = (id) => {
     const item = items.find(i => i.id === id);
     return item ? `${item.part_number} - ${item.description}` : id;
@@ -68,6 +106,25 @@ const BomMaster = () => {
   const getItemCategory = (id) => {
     const item = items.find(i => i.id === id);
     return item?.category || 'N/A';
+  };
+
+  // Group BOMs by parent item (Finished Goods)
+  const finishedGoods = items.filter(i => i.category === 'FG');
+  const bomsByParent = {};
+  finishedGoods.forEach(fg => {
+    bomsByParent[fg.id] = boms.filter(b => b.parent_item_id === fg.id);
+  });
+
+  const toggleExpand = (itemId) => {
+    setExpandedItems(prev => ({ ...prev, [itemId]: !prev[itemId] }));
+  };
+
+  const startEdit = (bom) => {
+    setEditingBom({ ...bom });
+  };
+
+  const cancelEdit = () => {
+    setEditingBom(null);
   };
 
   return (
@@ -88,7 +145,7 @@ const BomMaster = () => {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
             <div>
-              <label className="text-sm font-medium mb-2 block">Parent Item</label>
+              <label className="text-sm font-medium mb-2 block">Parent Item (FG/SFG)</label>
               <Select
                 data-testid="select-parent-item"
                 value={newBom.parent_item_id}
@@ -100,7 +157,7 @@ const BomMaster = () => {
                 <SelectContent>
                   {items.filter(i => i.category !== 'RM').map(item => (
                     <SelectItem key={item.id} value={item.id}>
-                      {item.part_number} - {item.description}
+                      [{item.category}] {item.part_number} - {item.description}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -120,7 +177,7 @@ const BomMaster = () => {
                 <SelectContent>
                   {items.map(item => (
                     <SelectItem key={item.id} value={item.id}>
-                      {item.part_number} - {item.description}
+                      [{item.category}] {item.part_number} - {item.description}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -160,47 +217,161 @@ const BomMaster = () => {
 
       <Card data-testid="bom-list-card">
         <CardHeader>
-          <CardTitle>Bill of Materials ({boms.length} entries)</CardTitle>
-          <CardDescription>Complete BOM structure with all parent-child relationships</CardDescription>
+          <CardTitle>Bill of Materials - Grouped by Finished Goods</CardTitle>
+          <CardDescription>Click on finished goods to expand and view their BOM structure</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="overflow-auto max-h-[500px]">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Parent Item</TableHead>
-                  <TableHead>Parent Category</TableHead>
-                  <TableHead>
-                    <div className="flex items-center gap-2">
-                      <GitBranch className="w-4 h-4" />
-                      Child Item (Component)
+          <div className="space-y-3">
+            {finishedGoods.map(fg => {
+              const fgBoms = bomsByParent[fg.id] || [];
+              const isExpanded = expandedItems[fg.id];
+
+              return (
+                <div key={fg.id} className="border rounded-lg">
+                  <div
+                    className="flex items-center justify-between p-4 bg-slate-50 cursor-pointer hover:bg-slate-100 transition-colors"
+                    onClick={() => toggleExpand(fg.id)}
+                    data-testid={`fg-header-${fg.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {isExpanded ? <ChevronDown className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+                      <div>
+                        <p className="font-semibold text-slate-900">{fg.part_number}</p>
+                        <p className="text-sm text-slate-600">{fg.description}</p>
+                      </div>
                     </div>
-                  </TableHead>
-                  <TableHead>Child Category</TableHead>
-                  <TableHead className="text-right">Qty Per</TableHead>
-                  <TableHead>Op. Seq</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {boms.map((bom) => (
-                  <TableRow key={bom.id} data-testid={`bom-row-${bom.id}`}>
-                    <TableCell className="font-medium">{getItemInfo(bom.parent_item_id)}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{getItemCategory(bom.parent_item_id)}</Badge>
-                    </TableCell>
-                    <TableCell className="text-sm">{getItemInfo(bom.child_item_id)}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{getItemCategory(bom.child_item_id)}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-semibold">{bom.qty_per}</TableCell>
-                    <TableCell>{bom.operation_seq}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                    <Badge className="bg-green-100 text-green-800">
+                      {fgBoms.length} component{fgBoms.length !== 1 ? 's' : ''}
+                    </Badge>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="p-4">
+                      {fgBoms.length === 0 ? (
+                        <p className="text-center text-slate-500 py-4">No BOM entries for this item. Add components above.</p>
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Child Item (Component)</TableHead>
+                              <TableHead>Category</TableHead>
+                              <TableHead className="text-right">Qty Per</TableHead>
+                              <TableHead>Op. Seq</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {fgBoms.map((bom) => (
+                              <TableRow key={bom.id} data-testid={`bom-row-${bom.id}`}>
+                                {editingBom?.id === bom.id ? (
+                                  <>
+                                    <TableCell colSpan={2}>
+                                      <Select
+                                        value={editingBom.child_item_id}
+                                        onValueChange={(value) => setEditingBom({ ...editingBom, child_item_id: value })}
+                                      >
+                                        <SelectTrigger>
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {items.map(item => (
+                                            <SelectItem key={item.id} value={item.id}>
+                                              [{item.category}] {item.part_number} - {item.description}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </TableCell>
+                                    <TableCell>
+                                      <Input
+                                        type="number"
+                                        step="0.1"
+                                        value={editingBom.qty_per}
+                                        onChange={(e) => setEditingBom({ ...editingBom, qty_per: parseFloat(e.target.value) })}
+                                      />
+                                    </TableCell>
+                                    <TableCell>
+                                      <Input
+                                        type="number"
+                                        value={editingBom.operation_seq}
+                                        onChange={(e) => setEditingBom({ ...editingBom, operation_seq: parseInt(e.target.value) })}
+                                      />
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                      <div className="flex items-center justify-end gap-2">
+                                        <Button size="sm" onClick={() => handleUpdate(bom.id)} className="bg-green-600 hover:bg-green-700">
+                                          Save
+                                        </Button>
+                                        <Button size="sm" variant="outline" onClick={cancelEdit}>
+                                          Cancel
+                                        </Button>
+                                      </div>
+                                    </TableCell>
+                                  </>
+                                ) : (
+                                  <>
+                                    <TableCell className="font-medium">{getItemInfo(bom.child_item_id)}</TableCell>
+                                    <TableCell>
+                                      <Badge variant="outline">{getItemCategory(bom.child_item_id)}</Badge>
+                                    </TableCell>
+                                    <TableCell className="text-right font-semibold">{bom.qty_per}</TableCell>
+                                    <TableCell>{bom.operation_seq}</TableCell>
+                                    <TableCell className="text-right">
+                                      <div className="flex items-center justify-end gap-2">
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => startEdit(bom)}
+                                          data-testid={`edit-bom-${bom.id}`}
+                                        >
+                                          <Pencil className="w-4 h-4 text-blue-600" />
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => setDeleteDialog({ open: true, bomId: bom.id })}
+                                          data-testid={`delete-bom-${bom.id}`}
+                                        >
+                                          <Trash2 className="w-4 h-4 text-red-600" />
+                                        </Button>
+                                      </div>
+                                    </TableCell>
+                                  </>
+                                )}
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </CardContent>
       </Card>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ open, bomId: null })}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete BOM Entry?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove this BOM entry. This action cannot be undone and will affect MRP calculations.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => handleDelete(deleteDialog.bomId)}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

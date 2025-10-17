@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Plus, Pencil, TrendingUp, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, TrendingUp, AlertCircle, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -8,6 +8,16 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -16,6 +26,8 @@ const SourcingMaster = () => {
   const [sourcing, setSourcing] = useState([]);
   const [items, setItems] = useState([]);
   const [vendors, setVendors] = useState([]);
+  const [editingSourcing, setEditingSourcing] = useState(null);
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, sourcingId: null });
   const [newSourcing, setNewSourcing] = useState({
     item_id: '',
     vendor_id: '',
@@ -43,9 +55,29 @@ const SourcingMaster = () => {
     }
   };
 
+  // Auto-select METALMAN vendor for INHOUSE mode
+  const handleModeChange = (mode) => {
+    if (mode === 'INHOUSE') {
+      const metalmanVendor = vendors.find(v => v.name === 'METALMAN' || v.code === 'METALMAN');
+      setNewSourcing({ 
+        ...newSourcing, 
+        mode, 
+        vendor_id: metalmanVendor?.id || vendors[0]?.id || '',
+        sob_share_percent: 100 
+      });
+    } else {
+      setNewSourcing({ ...newSourcing, mode });
+    }
+  };
+
   const handleCreate = async () => {
-    if (!newSourcing.item_id || !newSourcing.vendor_id) {
-      toast.error('Item and vendor are required');
+    if (!newSourcing.item_id) {
+      toast.error('Item is required');
+      return;
+    }
+
+    if (newSourcing.mode !== 'INHOUSE' && !newSourcing.vendor_id) {
+      toast.error('Vendor is required for OUTSOURCE/HYBRID mode');
       return;
     }
 
@@ -54,13 +86,44 @@ const SourcingMaster = () => {
       return;
     }
 
+    // Check total SOB% for the item
+    const itemSourcing = sourcing.filter(s => s.item_id === newSourcing.item_id);
+    const totalSOB = itemSourcing.reduce((sum, s) => sum + s.sob_share_percent, 0) + newSourcing.sob_share_percent;
+    
+    if (totalSOB > 100) {
+      toast.error(`Total SOB% for this item would be ${totalSOB}%. Maximum is 100%.`);
+      return;
+    }
+
     try {
       await axios.post(`${API}/item-sourcing`, newSourcing);
-      toast.success('Sourcing rule created/updated successfully');
+      toast.success('Sourcing rule created successfully');
       setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
       fetchData();
     } catch (error) {
       toast.error('Failed to create sourcing rule');
+    }
+  };
+
+  const handleUpdate = async (sourcingId) => {
+    try {
+      await axios.put(`${API}/item-sourcing/${sourcingId}`, editingSourcing);
+      toast.success('Sourcing rule updated successfully');
+      setEditingSourcing(null);
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to update sourcing rule');
+    }
+  };
+
+  const handleDelete = async (sourcingId) => {
+    try {
+      await axios.delete(`${API}/item-sourcing/${sourcingId}`);
+      toast.success('Sourcing rule deleted successfully');
+      setDeleteDialog({ open: false, sourcingId: null });
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to delete sourcing rule');
     }
   };
 
@@ -87,13 +150,27 @@ const SourcingMaster = () => {
     return acc;
   }, {});
 
+  const startEdit = (s) => {
+    setEditingSourcing({ ...s });
+  };
+
+  const cancelEdit = () => {
+    setEditingSourcing(null);
+  };
+
   return (
     <div className="space-y-6">
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5" />
         <div>
           <p className="font-medium text-blue-900">SOB% (Share of Business) Management</p>
-          <p className="text-sm text-blue-700">Define vendor allocation percentages for each item. Total SOB% per item should equal 100%. Changes affect future PO generation.</p>
+          <p className="text-sm text-blue-700 mt-1">
+            <strong>Rules:</strong><br/>
+            • <strong>INHOUSE:</strong> Automatically uses internal vendor (METALMAN). Set SOB% for in-house share.<br/>
+            • <strong>OUTSOURCE:</strong> Select external vendor. Set SOB% for vendor allocation.<br/>
+            • <strong>HYBRID:</strong> Add multiple entries - one INHOUSE + one or more OUTSOURCE. Ensure total SOB% = 100%.<br/>
+            Example: INHOUSE 60% + Vendor A 30% + Vendor B 10% = 100%
+          </p>
         </div>
       </div>
 
@@ -125,42 +202,51 @@ const SourcingMaster = () => {
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-2 block">Vendor</label>
-              <Select
-                data-testid="select-sourcing-vendor"
-                value={newSourcing.vendor_id}
-                onValueChange={(value) => setNewSourcing({ ...newSourcing, vendor_id: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select vendor" />
-                </SelectTrigger>
-                <SelectContent>
-                  {vendors.map(vendor => (
-                    <SelectItem key={vendor.id} value={vendor.id}>
-                      {vendor.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
               <label className="text-sm font-medium mb-2 block">Mode</label>
               <Select
                 data-testid="select-sourcing-mode"
                 value={newSourcing.mode}
-                onValueChange={(value) => setNewSourcing({ ...newSourcing, mode: value })}
+                onValueChange={handleModeChange}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="INHOUSE">In-house</SelectItem>
+                  <SelectItem value="INHOUSE">In-house (METALMAN)</SelectItem>
                   <SelectItem value="OUTSOURCE">Outsource</SelectItem>
-                  <SelectItem value="HYBRID">Hybrid</SelectItem>
+                  <SelectItem value="HYBRID">Hybrid (In-house + Outsource)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+
+            {newSourcing.mode !== 'INHOUSE' && (
+              <div>
+                <label className="text-sm font-medium mb-2 block">Vendor</label>
+                <Select
+                  data-testid="select-sourcing-vendor"
+                  value={newSourcing.vendor_id}
+                  onValueChange={(value) => setNewSourcing({ ...newSourcing, vendor_id: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select vendor" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {vendors.filter(v => v.name !== 'METALMAN' && v.code !== 'METALMAN').map(vendor => (
+                      <SelectItem key={vendor.id} value={vendor.id}>
+                        {vendor.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {newSourcing.mode === 'INHOUSE' && (
+              <div>
+                <label className="text-sm font-medium mb-2 block">Vendor</label>
+                <Input value="METALMAN (Internal)" disabled className="bg-blue-50" />
+              </div>
+            )}
 
             <div>
               <label className="text-sm font-medium mb-2 block">SOB Share %</label>
@@ -204,8 +290,8 @@ const SourcingMaster = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Item</TableHead>
-                  <TableHead>Vendor</TableHead>
                   <TableHead>Mode</TableHead>
+                  <TableHead>Vendor</TableHead>
                   <TableHead className="text-right">
                     <div className="flex items-center justify-end gap-2">
                       <TrendingUp className="w-4 h-4" />
@@ -213,6 +299,8 @@ const SourcingMaster = () => {
                     </div>
                   </TableHead>
                   <TableHead>Lead Time</TableHead>
+                  <TableHead>Total SOB%</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -223,17 +311,32 @@ const SourcingMaster = () => {
 
                   return (
                     <TableRow key={s.id} data-testid={`sourcing-row-${s.id}`}>
-                      <TableCell className="font-medium">{getItemInfo(s.item_id)}</TableCell>
-                      <TableCell>{getVendorName(s.vendor_id)}</TableCell>
+                      <TableCell className="font-medium text-sm">{getItemInfo(s.item_id)}</TableCell>
                       <TableCell>
                         <Badge className={getModeColor(s.mode)}>{s.mode}</Badge>
                       </TableCell>
+                      <TableCell>{getVendorName(s.vendor_id)}</TableCell>
                       <TableCell className="text-right">
-                        <span className={`font-bold ${!isSOBValid ? 'text-red-600' : 'text-green-600'}`}>
-                          {s.sob_share_percent}%
-                        </span>
+                        <span className="font-bold">{s.sob_share_percent}%</span>
                       </TableCell>
                       <TableCell>{s.lead_time_days} days</TableCell>
+                      <TableCell>
+                        <Badge className={isSOBValid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}>
+                          {totalSOB.toFixed(1)}%
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setDeleteDialog({ open: true, sourcingId: s.id })}
+                            data-testid={`delete-sourcing-${s.id}`}
+                          >
+                            <Trash2 className="w-4 h-4 text-red-600" />
+                          </Button>
+                        </div>
+                      </TableCell>
                     </TableRow>
                   );
                 })}
@@ -242,6 +345,27 @@ const SourcingMaster = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ open, sourcingId: null })}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Sourcing Rule?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove this sourcing rule. Future PO generation will not use this allocation.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => handleDelete(deleteDialog.sourcingId)}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
