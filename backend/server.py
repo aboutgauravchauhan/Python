@@ -285,6 +285,23 @@ async def get_item_sourcing_by_item(item_id: str):
             s['created_ts'] = datetime.fromisoformat(s['created_ts'])
     return sourcing
 
+@api_router.put("/item-sourcing/{sourcing_id}")
+async def update_item_sourcing(sourcing_id: str, sourcing_update: dict = Body(...)):
+    result = await db.item_sourcing.update_one(
+        {"id": sourcing_id},
+        {"$set": sourcing_update}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Sourcing not found")
+    return {"status": "success", "message": "Sourcing updated"}
+
+@api_router.delete("/item-sourcing/{sourcing_id}")
+async def delete_item_sourcing(sourcing_id: str):
+    result = await db.item_sourcing.delete_one({"id": sourcing_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Sourcing not found")
+    return {"status": "success", "message": "Sourcing deleted"}
+
 # BOMs
 @api_router.post("/boms", response_model=BOM)
 async def create_bom(bom: BOM):
