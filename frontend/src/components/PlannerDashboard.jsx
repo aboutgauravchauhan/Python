@@ -13,6 +13,7 @@ import MrpView from './MrpView';
 import ProcurementView from './ProcurementView';
 import ProductionView from './ProductionView';
 import MastersManagement from './MastersManagement';
+import InventoryView from './InventoryView';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
