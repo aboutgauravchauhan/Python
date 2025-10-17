@@ -57,11 +57,11 @@ const DailyDemandView = () => {
       filtered = filtered.filter(d => d.demand_date.includes(filters.date));
     }
 
-    if (filters.customer_id) {
+    if (filters.customer_id && filters.customer_id !== 'all') {
       filtered = filtered.filter(d => d.customer_id === filters.customer_id);
     }
 
-    if (filters.item_id) {
+    if (filters.item_id && filters.item_id !== 'all') {
       filtered = filtered.filter(d => d.item_id === filters.item_id);
     }
 
