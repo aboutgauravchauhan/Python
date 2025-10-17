@@ -189,6 +189,9 @@ class Inventory(BaseModel):
     warehouse_id: str
     item_id: str
     qty: float
+    allocated: Optional[float] = 0
+    safety_stock: Optional[float] = 0
+    reorder_point: Optional[float] = 0
     last_txn_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 # ============ MASTER DATA CRUD APIs ============
