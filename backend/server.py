@@ -377,6 +377,31 @@ async def get_skills():
 
 # ============ CORE WORKFLOW APIs ============
 
+# Inventory APIs
+@api_router.get("/inventory", response_model=List[Inventory])
+async def get_inventory():
+    inv = await db.inventory.find({}, {"_id": 0}).to_list(1000)
+    for i in inv:
+        if isinstance(i.get('last_txn_ts'), str):
+            i['last_txn_ts'] = datetime.fromisoformat(i['last_txn_ts'])
+    return inv
+
+@api_router.post("/inventory", response_model=Inventory)
+async def create_inventory(inventory: Inventory):
+    doc = inventory.model_dump()
+    doc['last_txn_ts'] = doc['last_txn_ts'].isoformat()
+    await db.inventory.insert_one(doc)
+    return inventory
+
+# Warehouses
+@api_router.get("/warehouses", response_model=List[Warehouse])
+async def get_warehouses():
+    whs = await db.warehouses.find({}, {"_id": 0}).to_list(1000)
+    for w in whs:
+        if isinstance(w.get('created_ts'), str):
+            w['created_ts'] = datetime.fromisoformat(w['created_ts'])
+    return whs
+
 # Monthly Schedule Upload
 class ScheduleUpload(BaseModel):
     customer_id: str
