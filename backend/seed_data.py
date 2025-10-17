@@ -180,7 +180,7 @@ async def seed_database():
     print("✓ Master data seeded successfully")
     print(f"  - {len(customers)} customers")
     print(f"  - {len(vendors)} vendors (including METALMAN)")
-    print(f"  - {len(items)} items (FG/SFG/RM)")
+    print(f"  - {len(items)} items (2 FG, 3 SFG, 3 BOP, 5 RM)")
     print(f"  - {len(boms)} BOM records")
     print(f"  - {len(machines)} machines")
     print(f"  - {len(skills)} skills")
