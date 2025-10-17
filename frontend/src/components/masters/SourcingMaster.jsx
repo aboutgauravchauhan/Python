@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Plus, Pencil, TrendingUp, AlertCircle, Trash2 } from 'lucide-react';
+import { Plus, Pencil, TrendingUp, AlertCircle, Trash2, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -29,6 +29,7 @@ const SourcingMaster = () => {
   const [editingSourcing, setEditingSourcing] = useState(null);
   const [deleteDialog, setDeleteDialog] = useState({ open: false, sourcingId: null });
   const [selectedItem, setSelectedItem] = useState(null);
+  const [currentItemTotal, setCurrentItemTotal] = useState(0);
   const [newSourcing, setNewSourcing] = useState({
     item_id: '',
     vendor_id: '',
@@ -40,6 +41,12 @@ const SourcingMaster = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (newSourcing.item_id) {
+      calculateCurrentTotal(newSourcing.item_id);
+    }
+  }, [newSourcing.item_id, sourcing]);
 
   const fetchData = async () => {
     try {
@@ -56,6 +63,12 @@ const SourcingMaster = () => {
     }
   };
 
+  const calculateCurrentTotal = (itemId) => {
+    const itemSourcing = sourcing.filter(s => s.item_id === itemId);
+    const total = itemSourcing.reduce((sum, s) => sum + s.sob_share_percent, 0);
+    setCurrentItemTotal(total);
+  };
+
   // Get allowed modes based on item category
   const getAllowedModes = (itemCategory) => {
     if (!itemCategory) return ['OUTSOURCE'];
@@ -63,20 +76,39 @@ const SourcingMaster = () => {
     if (itemCategory === 'BOP' || itemCategory.startsWith('RM-')) {
       return ['OUTSOURCE']; // BOP and RM can only be purchased
     } else if (itemCategory === 'SFG') {
-      return ['INHOUSE', 'OUTSOURCE', 'HYBRID']; // SFG can be make or buy
+      return ['INHOUSE', 'OUTSOURCE']; // SFG can be make or buy (no HYBRID label, but can add multiple entries)
     } else if (itemCategory === 'FG') {
-      return ['INHOUSE', 'OUTSOURCE', 'HYBRID']; // FG typically in-house but can be outsourced
+      return ['INHOUSE', 'OUTSOURCE'];
     }
     return ['OUTSOURCE'];
+  };
+
+  // Get suggested milk run frequency based on SOB%
+  const getSuggestedMilkRun = (sobPercent, vendorType) => {
+    if (vendorType === 'REMOTE') {
+      if (sobPercent >= 50) return 'WEEKLY';
+      if (sobPercent >= 30) return 'BIWEEKLY';
+      return 'MONTHLY';
+    } else { // LOCAL
+      if (sobPercent >= 50) return 'DAILY';
+      if (sobPercent >= 20) return 'DAILY';
+      return 'WEEKLY';
+    }
   };
 
   // Handle item selection - validate and set default mode
   const handleItemChange = (itemId) => {
     const item = items.find(i => i.id === itemId);
     setSelectedItem(item);
+    calculateCurrentTotal(itemId);
     
     const allowedModes = getAllowedModes(item?.category);
     const defaultMode = allowedModes.includes('INHOUSE') ? 'INHOUSE' : 'OUTSOURCE';
+    
+    // Calculate remaining SOB%
+    const itemSourcing = sourcing.filter(s => s.item_id === itemId);
+    const currentTotal = itemSourcing.reduce((sum, s) => sum + s.sob_share_percent, 0);
+    const remainingSob = 100 - currentTotal;
     
     if (item?.category === 'BOP' || item?.category?.startsWith('RM-')) {
       // For BOP and RM, force OUTSOURCE mode
@@ -85,13 +117,14 @@ const SourcingMaster = () => {
         item_id: itemId, 
         mode: 'OUTSOURCE',
         vendor_id: '',
-        sob_share_percent: 100
+        sob_share_percent: remainingSob > 0 ? remainingSob : 100
       });
     } else {
       setNewSourcing({ 
         ...newSourcing, 
         item_id: itemId,
-        mode: defaultMode
+        mode: defaultMode,
+        sob_share_percent: remainingSob > 0 ? remainingSob : 100
       });
       if (defaultMode === 'INHOUSE') {
         handleModeChange(defaultMode);
@@ -106,11 +139,10 @@ const SourcingMaster = () => {
       setNewSourcing({ 
         ...newSourcing, 
         mode, 
-        vendor_id: metalmanVendor?.id || vendors[0]?.id || '',
-        sob_share_percent: 100 
+        vendor_id: metalmanVendor?.id || vendors[0]?.id || ''
       });
     } else {
-      setNewSourcing({ ...newSourcing, mode });
+      setNewSourcing({ ...newSourcing, mode, vendor_id: '' });
     }
   };
 
@@ -121,7 +153,7 @@ const SourcingMaster = () => {
     }
 
     if (newSourcing.mode !== 'INHOUSE' && !newSourcing.vendor_id) {
-      toast.error('Vendor is required for OUTSOURCE/HYBRID mode');
+      toast.error('Vendor is required for OUTSOURCE mode');
       return;
     }
 
@@ -135,15 +167,32 @@ const SourcingMaster = () => {
     const totalSOB = itemSourcing.reduce((sum, s) => sum + s.sob_share_percent, 0) + newSourcing.sob_share_percent;
     
     if (totalSOB > 100) {
-      toast.error(`Total SOB% for this item would be ${totalSOB}%. Maximum is 100%.`);
+      toast.error(`Total SOB% would be ${totalSOB.toFixed(1)}%. Cannot exceed 100%. Remaining: ${(100 - currentItemTotal).toFixed(1)}%`);
       return;
+    }
+
+    // Check if INHOUSE already exists for this item
+    if (newSourcing.mode === 'INHOUSE') {
+      const existingInhouse = itemSourcing.find(s => s.mode === 'INHOUSE');
+      if (existingInhouse) {
+        toast.error('INHOUSE sourcing already exists for this item. Update the existing one or delete it first.');
+        return;
+      }
     }
 
     try {
       await axios.post(`${API}/item-sourcing`, newSourcing);
-      toast.success('Sourcing rule created successfully');
+      
+      const remainingSOB = 100 - totalSOB;
+      if (totalSOB === 100) {
+        toast.success(`✓ Sourcing rule created! Total SOB% = 100% (Complete)`);
+      } else {
+        toast.success(`✓ Sourcing rule created! Remaining SOB%: ${remainingSOB.toFixed(1)}%`);
+      }
+      
       setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
       setSelectedItem(null);
+      setCurrentItemTotal(0);
       fetchData();
     } catch (error) {
       toast.error('Failed to create sourcing rule');
@@ -183,12 +232,13 @@ const SourcingMaster = () => {
   };
 
   const getVendorName = (id) => vendors.find(v => v.id === id)?.name || id;
+  
+  const getVendorType = (id) => vendors.find(v => v.id === id)?.type || 'LOCAL';
 
   const getModeColor = (mode) => {
     switch (mode) {
       case 'INHOUSE': return 'bg-blue-100 text-blue-800';
       case 'OUTSOURCE': return 'bg-green-100 text-green-800';
-      case 'HYBRID': return 'bg-purple-100 text-purple-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
@@ -202,32 +252,37 @@ const SourcingMaster = () => {
 
   const allowedModes = selectedItem ? getAllowedModes(selectedItem.category) : ['OUTSOURCE'];
   const isBOPorRM = selectedItem && (selectedItem.category === 'BOP' || selectedItem.category.startsWith('RM-'));
+  const remainingSOB = 100 - currentItemTotal;
+  const isSOBComplete = Math.abs(remainingSOB) < 0.01;
 
   return (
     <div className="space-y-6">
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5" />
         <div>
-          <p className="font-medium text-blue-900">SOB% (Share of Business) Management</p>
+          <p className="font-medium text-blue-900">SOB% (Share of Business) Distribution - 100% Rule</p>
           <p className="text-sm text-blue-700 mt-1">
-            <strong>Category-Based Rules:</strong><br/>
-            • <strong>BOP (Bought-Out Parts):</strong> MUST be OUTSOURCE only - cannot be manufactured in-house<br/>
-            • <strong>RM-Sheet/Tube/Bar:</strong> MUST be OUTSOURCE only - raw materials purchased from vendors<br/>
-            • <strong>SFG (Semi-Finished):</strong> Can be INHOUSE, OUTSOURCE, or HYBRID (make or buy)<br/>
-            • <strong>FG (Finished Goods):</strong> Can be INHOUSE, OUTSOURCE, or HYBRID<br/>
+            <strong>Critical Rules:</strong><br/>
+            • <strong>Total SOB% MUST equal 100%</strong> for each item before production planning<br/>
+            • <strong>BOP (Bought-Out Parts):</strong> OUTSOURCE only - distribute 100% across one or more vendors<br/>
+            • <strong>RM-Sheet/Tube/Bar:</strong> OUTSOURCE only - distribute 100% across vendors<br/>
+            • <strong>SFG (Semi-Finished):</strong> Can be INHOUSE + OUTSOURCE. Example: 60% INHOUSE + 40% Vendor A<br/>
+            • <strong>FG (Finished Goods):</strong> Can be INHOUSE + OUTSOURCE<br/>
             <br/>
-            <strong>Mode Rules:</strong><br/>
-            • <strong>INHOUSE:</strong> Uses internal vendor (METALMAN). Set SOB% for in-house share.<br/>
-            • <strong>OUTSOURCE:</strong> Select external vendor. Set SOB% for vendor allocation.<br/>
-            • <strong>HYBRID:</strong> Add multiple entries (one INHOUSE + one or more OUTSOURCE). Total SOB% must = 100%.
+            <strong>Distribution Examples:</strong><br/>
+            • Single vendor: 100% to Vendor A<br/>
+            • Multiple vendors: 50% Vendor A + 30% Vendor B + 20% Vendor C = 100%<br/>
+            • Hybrid (SFG/FG): 60% INHOUSE + 25% Vendor A + 15% Vendor B = 100%<br/>
+            <br/>
+            <strong>Milk Run:</strong> Frequency auto-suggested based on SOB% and vendor type (LOCAL/REMOTE)
           </p>
         </div>
       </div>
 
       <Card data-testid="sourcing-create-card">
         <CardHeader>
-          <CardTitle>Add/Update Sourcing Rule</CardTitle>
-          <CardDescription>Set vendor share percentage (SOB%) based on item category</CardDescription>
+          <CardTitle>Add Sourcing Rule - SOB% Distribution</CardTitle>
+          <CardDescription>Distribute 100% SOB across vendors and/or in-house</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
@@ -250,9 +305,18 @@ const SourcingMaster = () => {
                 </SelectContent>
               </Select>
               {selectedItem && (
-                <p className="text-xs text-slate-500 mt-1">
-                  Category: <strong>{selectedItem.category}</strong>
-                </p>
+                <div className="mt-2 p-2 bg-slate-100 rounded text-xs">
+                  <p className="font-semibold text-slate-700">Category: {selectedItem.category}</p>
+                  <p className={`font-bold mt-1 ${isSOBComplete ? 'text-green-600' : 'text-orange-600'}`}>
+                    Current Total: {currentItemTotal.toFixed(1)}%
+                  </p>
+                  <p className={`${isSOBComplete ? 'text-green-600' : 'text-blue-600'}`}>
+                    Remaining: {remainingSOB.toFixed(1)}%
+                  </p>
+                  {isSOBComplete && (
+                    <p className="text-green-600 font-semibold mt-1">✓ 100% Complete</p>
+                  )}
+                </div>
               )}
             </div>
 
@@ -269,8 +333,7 @@ const SourcingMaster = () => {
                 </SelectTrigger>
                 <SelectContent>
                   {allowedModes.includes('INHOUSE') && <SelectItem value="INHOUSE">In-house (METALMAN)</SelectItem>}
-                  {allowedModes.includes('OUTSOURCE') && <SelectItem value="OUTSOURCE">Outsource</SelectItem>}
-                  {allowedModes.includes('HYBRID') && <SelectItem value="HYBRID">Hybrid (In-house + Outsource)</SelectItem>}
+                  {allowedModes.includes('OUTSOURCE') && <SelectItem value="OUTSOURCE">Outsource (Vendor)</SelectItem>}
                 </SelectContent>
               </Select>
               {isBOPorRM && (
@@ -286,7 +349,12 @@ const SourcingMaster = () => {
                 <Select
                   data-testid="select-sourcing-vendor"
                   value={newSourcing.vendor_id}
-                  onValueChange={(value) => setNewSourcing({ ...newSourcing, vendor_id: value })}
+                  onValueChange={(value) => {
+                    const vendor = vendors.find(v => v.id === value);
+                    const suggestedMilkRun = getSuggestedMilkRun(newSourcing.sob_share_percent, vendor?.type);
+                    setNewSourcing({ ...newSourcing, vendor_id: value });
+                    toast.info(`Suggested milk run for ${vendor?.name}: ${suggestedMilkRun}`);
+                  }}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select vendor" />
@@ -294,7 +362,7 @@ const SourcingMaster = () => {
                   <SelectContent>
                     {vendors.filter(v => v.name !== 'METALMAN' && v.code !== 'METALMAN').map(vendor => (
                       <SelectItem key={vendor.id} value={vendor.id}>
-                        {vendor.name}
+                        {vendor.name} ({vendor.type})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -315,10 +383,15 @@ const SourcingMaster = () => {
                 data-testid="input-sob-percent"
                 type="number"
                 min="1"
-                max="100"
+                max={remainingSOB > 0 ? remainingSOB : 100}
                 value={newSourcing.sob_share_percent}
                 onChange={(e) => setNewSourcing({ ...newSourcing, sob_share_percent: parseFloat(e.target.value) })}
               />
+              {selectedItem && remainingSOB > 0 && remainingSOB < 100 && (
+                <p className="text-xs text-orange-600 mt-1">
+                  Max: {remainingSOB.toFixed(1)}%
+                </p>
+              )}
             </div>
 
             <div>
@@ -333,9 +406,14 @@ const SourcingMaster = () => {
             </div>
           </div>
 
-          <Button data-testid="create-sourcing-btn" onClick={handleCreate} className="w-full bg-purple-600 hover:bg-purple-700">
+          <Button 
+            data-testid="create-sourcing-btn" 
+            onClick={handleCreate} 
+            className="w-full bg-purple-600 hover:bg-purple-700"
+            disabled={!selectedItem || remainingSOB <= 0}
+          >
             <Plus className="w-4 h-4 mr-2" />
-            Add Sourcing Rule
+            {remainingSOB > 0 ? `Add Sourcing Rule (${remainingSOB.toFixed(1)}% remaining)` : 'SOB% Complete (100%)'}
           </Button>
         </CardContent>
       </Card>
@@ -343,7 +421,7 @@ const SourcingMaster = () => {
       <Card data-testid="sourcing-list-card">
         <CardHeader>
           <CardTitle>Item-Vendor Sourcing Matrix ({sourcing.length} rules)</CardTitle>
-          <CardDescription>Complete sourcing configuration with SOB% allocation</CardDescription>
+          <CardDescription>Complete sourcing configuration with SOB% allocation. Items with 100% SOB go to planning.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="overflow-auto max-h-[500px]">
@@ -362,6 +440,7 @@ const SourcingMaster = () => {
                   </TableHead>
                   <TableHead>Lead Time</TableHead>
                   <TableHead>Total SOB%</TableHead>
+                  <TableHead>Milk Run</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -370,6 +449,8 @@ const SourcingMaster = () => {
                   const itemSourcing = groupedSourcing[s.item_id] || [];
                   const totalSOB = itemSourcing.reduce((sum, src) => sum + src.sob_share_percent, 0);
                   const isSOBValid = Math.abs(totalSOB - 100) < 0.01;
+                  const vendorType = getVendorType(s.vendor_id);
+                  const suggestedMilkRun = getSuggestedMilkRun(s.sob_share_percent, vendorType);
 
                   return (
                     <TableRow key={s.id} data-testid={`sourcing-row-${s.id}`}>
@@ -388,6 +469,11 @@ const SourcingMaster = () => {
                       <TableCell>
                         <Badge className={isSOBValid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}>
                           {totalSOB.toFixed(1)}%
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-xs">
+                          {suggestedMilkRun}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
@@ -417,7 +503,7 @@ const SourcingMaster = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Sourcing Rule?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently remove this sourcing rule. Future PO generation will not use this allocation.
+              This will permanently remove this sourcing rule. The item's total SOB% will be reduced and may need rebalancing to reach 100%.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
