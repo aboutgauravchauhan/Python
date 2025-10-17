@@ -55,6 +55,7 @@ async def seed_database():
     
     # Vendors
     vendors = [
+        {"id": "vend-000", "name": "METALMAN", "code": "METALMAN", "type": "LOCAL", "lead_time_days": 1, "milk_run_freq": "DAILY", "quality_by": "METALMAN", "created_ts": datetime.now().isoformat()},
         {"id": "vend-001", "name": "Steel Works Ltd", "code": "SWL", "type": "LOCAL", "lead_time_days": 3, "milk_run_freq": "DAILY", "quality_by": "METALMAN", "created_ts": datetime.now().isoformat()},
         {"id": "vend-002", "name": "Precision Components", "code": "PREC", "type": "LOCAL", "lead_time_days": 2, "milk_run_freq": "DAILY", "quality_by": "VENDOR", "created_ts": datetime.now().isoformat()},
         {"id": "vend-003", "name": "Global Fasteners Inc", "code": "GFAS", "type": "REMOTE", "lead_time_days": 7, "milk_run_freq": "WEEKLY", "quality_by": "VENDOR", "created_ts": datetime.now().isoformat()},
