@@ -94,25 +94,34 @@ async def seed_database():
     
     # Item Vendor Sourcing
     sourcing = [
-        # Brake Assembly - Hybrid (60% in-house, 40% outsource)
+        # Brake Assembly FG - Hybrid (60% in-house, 40% outsource)
         {"id": "src-001", "item_id": "item-fg-001", "vendor_id": "vend-000", "mode": "INHOUSE", "sob_share_percent": 60, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
         {"id": "src-002", "item_id": "item-fg-001", "vendor_id": "vend-002", "mode": "OUTSOURCE", "sob_share_percent": 40, "lead_time_days": 3, "created_ts": datetime.now().isoformat()},
         
-        # Engine Mount - In-house 100%
+        # Engine Mount FG - In-house 100%
         {"id": "src-003", "item_id": "item-fg-002", "vendor_id": "vend-000", "mode": "INHOUSE", "sob_share_percent": 100, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
         
-        # SFG items - In-house
+        # SFG items - In-house (can also be outsourced)
         {"id": "src-004", "item_id": "item-sfg-001", "vendor_id": "vend-000", "mode": "INHOUSE", "sob_share_percent": 100, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
         {"id": "src-005", "item_id": "item-sfg-002", "vendor_id": "vend-000", "mode": "INHOUSE", "sob_share_percent": 100, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
         {"id": "src-006", "item_id": "item-sfg-003", "vendor_id": "vend-000", "mode": "INHOUSE", "sob_share_percent": 100, "lead_time_days": 1, "created_ts": datetime.now().isoformat()},
         
-        # RM items - Outsource with vendor splits
-        {"id": "src-007", "item_id": "item-rm-001", "vendor_id": "vend-001", "mode": "OUTSOURCE", "sob_share_percent": 70, "lead_time_days": 3, "created_ts": datetime.now().isoformat()},
-        {"id": "src-008", "item_id": "item-rm-001", "vendor_id": "vend-003", "mode": "OUTSOURCE", "sob_share_percent": 30, "lead_time_days": 7, "created_ts": datetime.now().isoformat()},
+        # BOP items - Must be outsourced with vendor splits
+        {"id": "src-007", "item_id": "item-bop-001", "vendor_id": "vend-003", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 7, "created_ts": datetime.now().isoformat()},
+        {"id": "src-008", "item_id": "item-bop-002", "vendor_id": "vend-003", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 7, "created_ts": datetime.now().isoformat()},
+        {"id": "src-009", "item_id": "item-bop-003", "vendor_id": "vend-002", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 3, "created_ts": datetime.now().isoformat()},
         
-        {"id": "src-009", "item_id": "item-rm-002", "vendor_id": "vend-003", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 7, "created_ts": datetime.now().isoformat()},
-        {"id": "src-010", "item_id": "item-rm-003", "vendor_id": "vend-004", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 2, "created_ts": datetime.now().isoformat()},
-        {"id": "src-011", "item_id": "item-rm-004", "vendor_id": "vend-003", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 7, "created_ts": datetime.now().isoformat()}
+        # RM-Sheet items - Outsource with vendor splits
+        {"id": "src-010", "item_id": "item-rm-001", "vendor_id": "vend-001", "mode": "OUTSOURCE", "sob_share_percent": 70, "lead_time_days": 3, "created_ts": datetime.now().isoformat()},
+        {"id": "src-011", "item_id": "item-rm-001", "vendor_id": "vend-003", "mode": "OUTSOURCE", "sob_share_percent": 30, "lead_time_days": 7, "created_ts": datetime.now().isoformat()},
+        {"id": "src-012", "item_id": "item-rm-002", "vendor_id": "vend-004", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 2, "created_ts": datetime.now().isoformat()},
+        
+        # RM-Tube items - Outsource
+        {"id": "src-013", "item_id": "item-rm-003", "vendor_id": "vend-001", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 3, "created_ts": datetime.now().isoformat()},
+        
+        # RM-Bar items - Outsource
+        {"id": "src-014", "item_id": "item-rm-004", "vendor_id": "vend-004", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 2, "created_ts": datetime.now().isoformat()},
+        {"id": "src-015", "item_id": "item-rm-005", "vendor_id": "vend-001", "mode": "OUTSOURCE", "sob_share_percent": 100, "lead_time_days": 3, "created_ts": datetime.now().isoformat()}
     ]
     await db.item_sourcing.insert_many(sourcing)
     
