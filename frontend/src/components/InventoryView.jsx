@@ -83,7 +83,7 @@ const InventoryView = () => {
     setFilters({
       warehouse_id: 'all',
       item_id: 'all',
-      category: '',
+      category: 'all',
       stock_status: 'all'
     });
   };
