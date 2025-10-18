@@ -21,7 +21,7 @@ const InventoryView = () => {
   const [filters, setFilters] = useState({
     warehouse_id: 'all',
     item_id: 'all',
-    category: '',
+    category: 'all',
     stock_status: 'all' // all, low, ok, overstocked
   });
 
