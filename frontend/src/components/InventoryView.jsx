@@ -126,7 +126,7 @@ const InventoryView = () => {
 
   const hasActiveFilters = (filters.warehouse_id !== '' && filters.warehouse_id !== 'all') ||
     (filters.item_id !== '' && filters.item_id !== 'all') ||
-    filters.category !== '' ||
+    (filters.category !== '' && filters.category !== 'all') ||
     filters.stock_status !== 'all';
 
   const uniqueCategories = [...new Set(items.map(i => i.category))];
