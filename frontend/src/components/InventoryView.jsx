@@ -62,7 +62,7 @@ const InventoryView = () => {
       filtered = filtered.filter(inv => inv.item_id === filters.item_id);
     }
 
-    if (filters.category) {
+    if (filters.category && filters.category !== 'all') {
       filtered = filtered.filter(inv => {
         const item = items.find(i => i.id === inv.item_id);
         return item?.category === filters.category;
