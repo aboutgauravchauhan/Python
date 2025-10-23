@@ -81,18 +81,18 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
   };
 
   const handleRemoveSchedule = (tempId) => {
-    setSchedules(schedules.filter(s => s.temp_id !== tempId));
+    setSchedulesToUpload(schedulesToUpload.filter(s => s.temp_id !== tempId));
   };
 
   const handleUpload = async () => {
-    if (schedules.length === 0) {
+    if (schedulesToUpload.length === 0) {
       toast.error('No schedules to upload');
       return;
     }
 
     setLoading(true);
     try {
-      const payload = schedules.map(s => ({
+      const payload = schedulesToUpload.map(s => ({
         customer_id: s.customer_id,
         item_id: s.item_id,
         start_date: s.start_date,
@@ -102,11 +102,40 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
 
       const response = await axios.post(`${API}/schedule/upload`, payload);
       toast.success(`Uploaded ${response.data.uploaded} schedules, created ${response.data.daily_created} daily demands`);
-      setSchedules([]);
+      setSchedulesToUpload([]);
       fetchSchedules();
       if (onUploadSuccess) onUploadSuccess();
     } catch (error) {
       toast.error('Upload failed: ' + (error.response?.data?.detail || error.message));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteSchedule = async (scheduleId) => {
+    if (!window.confirm('Delete this schedule and its related daily demands?')) return;
+    
+    try {
+      await axios.delete(`${API}/schedule/${scheduleId}`);
+      toast.success('Schedule deleted');
+      fetchSchedules();
+      if (onUploadSuccess) onUploadSuccess();
+    } catch (error) {
+      toast.error('Failed to delete schedule');
+    }
+  };
+
+  const handleClearAll = async () => {
+    if (!window.confirm('Clear ALL schedules, daily demands, and MRP requirements? This cannot be undone!')) return;
+    
+    setLoading(true);
+    try {
+      const response = await axios.delete(`${API}/schedule/all`);
+      toast.success(`Cleared: ${response.data.schedules_deleted} schedules, ${response.data.daily_demands_deleted} demands, ${response.data.mrp_requirements_deleted} MRP records`);
+      fetchSchedules();
+      if (onUploadSuccess) onUploadSuccess();
+    } catch (error) {
+      toast.error('Failed to clear data');
     } finally {
       setLoading(false);
     }
