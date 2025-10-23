@@ -212,30 +212,451 @@ class MiniERPTester:
         success, wos = self.run_test("Get Production Orders", "GET", "production/orders", 200)
         if success and wos:
             print(f"   Found {len(wos)} work orders")
+            self.test_data['work_orders'] = wos
             
             # Check machine assignments
             for wo in wos[:3]:  # Show first 3
                 print(f"   WO {wo.get('wo_number')}: {wo.get('plan_qty')} units, Machine: {wo.get('machine_id')}")
 
+    def test_warehouse_apis(self):
+        """Test warehouse APIs"""
+        print("\n=== TESTING WAREHOUSE APIs ===")
+        
+        # Get existing warehouses
+        success, warehouses = self.run_test("Get Warehouses", "GET", "warehouses", 200)
+        if success and warehouses:
+            self.test_data['warehouses'] = warehouses
+            print(f"   Found {len(warehouses)} warehouses")
+            for wh in warehouses:
+                print(f"   Warehouse: {wh.get('name')} ({wh.get('type')})")
+        
+        # Create a test warehouse
+        test_warehouse = {
+            "name": "Test Warehouse",
+            "type": "PLANT",
+            "location": "Test Location"
+        }
+        
+        success, new_wh = self.run_test("Create Warehouse", "POST", "warehouses", 200, test_warehouse)
+        if success and new_wh:
+            print(f"   Created warehouse: {new_wh.get('name')}")
+            self.inventory_flow_results['test_warehouse_id'] = new_wh.get('id')
+
+    def test_grn_apis(self):
+        """Test GRN (Goods Receipt Note) APIs"""
+        print("\n=== TESTING GRN APIs ===")
+        
+        if not self.test_data.get('vendors') or not self.test_data.get('items') or not self.test_data.get('warehouses'):
+            print("❌ Cannot test GRN - missing master data")
+            return
+        
+        # Get RM items for GRN testing
+        rm_items = [i for i in self.test_data['items'] if 'RM' in i.get('category', '')]
+        if not rm_items:
+            print("❌ No RM items found for GRN testing")
+            return
+        
+        vendor = self.test_data['vendors'][0]
+        rm_item = rm_items[0]
+        warehouse = self.test_data['warehouses'][0]
+        
+        # Create GRN
+        today = datetime.now().strftime('%Y-%m-%d')
+        test_grn = {
+            "grn_number": f"GRN-TEST-{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            "vendor_id": vendor['id'],
+            "item_id": rm_item['id'],
+            "qty": 100.0,
+            "warehouse_id": warehouse['id'],
+            "qa_status": "PENDING",
+            "received_date": today
+        }
+        
+        success, grn = self.run_test("Create GRN", "POST", "grn/create", 200, test_grn)
+        if success and grn:
+            print(f"   Created GRN: {grn.get('grn_number')} for {grn.get('qty')} units")
+            self.inventory_flow_results['test_grn_id'] = grn.get('id')
+            self.inventory_flow_results['test_grn_item_id'] = grn.get('item_id')
+            self.inventory_flow_results['test_grn_warehouse_id'] = grn.get('warehouse_id')
+            self.inventory_flow_results['test_grn_qty'] = grn.get('qty')
+        
+        # List GRNs
+        success, grns = self.run_test("List GRNs", "GET", "grn", 200)
+        if success and grns:
+            print(f"   Found {len(grns)} GRN records")
+            pending_grns = [g for g in grns if g.get('qa_status') == 'PENDING']
+            print(f"   Pending QA: {len(pending_grns)} GRNs")
+
+    def test_grn_qa_approval(self):
+        """Test GRN QA approval process"""
+        print("\n=== TESTING GRN QA APPROVAL ===")
+        
+        if not self.inventory_flow_results.get('test_grn_id'):
+            print("❌ No test GRN available for QA testing")
+            return
+        
+        grn_id = self.inventory_flow_results['test_grn_id']
+        
+        # Get inventory before approval
+        success, inv_before = self.run_test("Get Inventory Before", "GET", "inventory", 200)
+        if success:
+            item_inv_before = [i for i in inv_before if i.get('item_id') == self.inventory_flow_results.get('test_grn_item_id') 
+                              and i.get('warehouse_id') == self.inventory_flow_results.get('test_grn_warehouse_id')]
+            qty_before = item_inv_before[0].get('qty', 0) if item_inv_before else 0
+            print(f"   Inventory before approval: {qty_before}")
+        
+        # Approve GRN QA
+        approval_data = {"remarks": "Quality approved - test"}
+        success, approval_result = self.run_test(
+            "Approve GRN QA", 
+            "POST", 
+            f"grn/{grn_id}/qa-approve", 
+            200, 
+            approval_data
+        )
+        
+        if success and approval_result:
+            print(f"   QA Approval result: {approval_result}")
+            qty_added = approval_result.get('qty_added', 0)
+            print(f"   Quantity added to inventory: {qty_added}")
+        
+        # Verify inventory transaction was created
+        success, transactions = self.run_test("Get Inventory Transactions", "GET", "inventory-transactions", 200)
+        if success and transactions:
+            grn_txns = [t for t in transactions if t.get('txn_ref_id') == grn_id and t.get('txn_type') == 'GRN']
+            if grn_txns:
+                print(f"   ✅ Inventory transaction created: {grn_txns[0].get('qty')} units")
+                print(f"   Balance qty: {grn_txns[0].get('balance_qty')}")
+            else:
+                print("   ❌ No inventory transaction found for GRN")
+        
+        # Verify inventory summary was updated
+        success, inv_after = self.run_test("Get Inventory After", "GET", "inventory", 200)
+        if success:
+            item_inv_after = [i for i in inv_after if i.get('item_id') == self.inventory_flow_results.get('test_grn_item_id') 
+                             and i.get('warehouse_id') == self.inventory_flow_results.get('test_grn_warehouse_id')]
+            qty_after = item_inv_after[0].get('qty', 0) if item_inv_after else 0
+            print(f"   Inventory after approval: {qty_after}")
+            
+            expected_increase = self.inventory_flow_results.get('test_grn_qty', 0)
+            if qty_after >= qty_before + expected_increase:
+                print(f"   ✅ Inventory correctly increased by {expected_increase}")
+            else:
+                print(f"   ❌ Inventory increase incorrect. Expected: +{expected_increase}, Actual: +{qty_after - qty_before}")
+
+    def test_grn_qa_rejection(self):
+        """Test GRN QA rejection process"""
+        print("\n=== TESTING GRN QA REJECTION ===")
+        
+        if not self.test_data.get('vendors') or not self.test_data.get('items') or not self.test_data.get('warehouses'):
+            print("❌ Cannot test GRN rejection - missing master data")
+            return
+        
+        # Create another GRN for rejection testing
+        rm_items = [i for i in self.test_data['items'] if 'RM' in i.get('category', '')]
+        if not rm_items:
+            print("❌ No RM items found for GRN rejection testing")
+            return
+        
+        vendor = self.test_data['vendors'][0]
+        rm_item = rm_items[0]
+        warehouse = self.test_data['warehouses'][0]
+        
+        today = datetime.now().strftime('%Y-%m-%d')
+        reject_grn = {
+            "grn_number": f"GRN-REJECT-{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            "vendor_id": vendor['id'],
+            "item_id": rm_item['id'],
+            "qty": 50.0,
+            "warehouse_id": warehouse['id'],
+            "qa_status": "PENDING",
+            "received_date": today
+        }
+        
+        success, grn = self.run_test("Create GRN for Rejection", "POST", "grn/create", 200, reject_grn)
+        if not success or not grn:
+            print("❌ Failed to create GRN for rejection test")
+            return
+        
+        grn_id = grn.get('id')
+        
+        # Get inventory before rejection
+        success, inv_before = self.run_test("Get Inventory Before Rejection", "GET", "inventory", 200)
+        if success:
+            item_inv_before = [i for i in inv_before if i.get('item_id') == rm_item['id'] 
+                              and i.get('warehouse_id') == warehouse['id']]
+            qty_before = item_inv_before[0].get('qty', 0) if item_inv_before else 0
+            print(f"   Inventory before rejection: {qty_before}")
+        
+        # Reject GRN QA
+        rejection_data = {"remarks": "Quality rejected - defective material"}
+        success, rejection_result = self.run_test(
+            "Reject GRN QA", 
+            "POST", 
+            f"grn/{grn_id}/qa-reject", 
+            200, 
+            rejection_data
+        )
+        
+        if success and rejection_result:
+            print(f"   QA Rejection result: {rejection_result}")
+        
+        # Verify no inventory transaction was created
+        success, transactions = self.run_test("Get Transactions After Rejection", "GET", "inventory-transactions", 200)
+        if success and transactions:
+            reject_txns = [t for t in transactions if t.get('txn_ref_id') == grn_id and t.get('txn_type') == 'GRN']
+            if not reject_txns:
+                print(f"   ✅ No inventory transaction created for rejected GRN")
+            else:
+                print("   ❌ Inventory transaction found for rejected GRN (should not exist)")
+        
+        # Verify inventory summary was NOT updated
+        success, inv_after = self.run_test("Get Inventory After Rejection", "GET", "inventory", 200)
+        if success:
+            item_inv_after = [i for i in inv_after if i.get('item_id') == rm_item['id'] 
+                             and i.get('warehouse_id') == warehouse['id']]
+            qty_after = item_inv_after[0].get('qty', 0) if item_inv_after else 0
+            print(f"   Inventory after rejection: {qty_after}")
+            
+            if qty_after == qty_before:
+                print(f"   ✅ Inventory correctly unchanged after rejection")
+            else:
+                print(f"   ❌ Inventory incorrectly changed after rejection. Before: {qty_before}, After: {qty_after}")
+
+    def test_production_execution_apis(self):
+        """Test production execution APIs with inventory update"""
+        print("\n=== TESTING PRODUCTION EXECUTION APIs ===")
+        
+        if not self.test_data.get('work_orders') or not self.test_data.get('warehouses'):
+            print("❌ Cannot test production execution - missing work orders or warehouses")
+            return
+        
+        # Get a work order to test
+        planned_wos = [wo for wo in self.test_data['work_orders'] if wo.get('status') == 'PLANNED']
+        if not planned_wos:
+            print("❌ No planned work orders available for testing")
+            return
+        
+        test_wo = planned_wos[0]
+        wo_id = test_wo['id']
+        warehouse = self.test_data['warehouses'][0]
+        
+        print(f"   Testing with WO: {test_wo.get('wo_number')} for item: {test_wo.get('item_id')}")
+        
+        # Start production
+        success, start_result = self.run_test("Start Production", "POST", f"production/start/{wo_id}", 200)
+        if success and start_result:
+            print(f"   Production started: {start_result}")
+        
+        # Get inventory before completion
+        success, inv_before = self.run_test("Get Inventory Before Production", "GET", "inventory", 200)
+        if success:
+            item_inv_before = [i for i in inv_before if i.get('item_id') == test_wo.get('item_id') 
+                              and i.get('warehouse_id') == warehouse['id']]
+            qty_before = item_inv_before[0].get('qty', 0) if item_inv_before else 0
+            print(f"   Inventory before completion: {qty_before}")
+        
+        # Complete production
+        completion_data = {
+            "good_qty": 50.0,
+            "scrap_qty": 5.0,
+            "warehouse_id": warehouse['id']
+        }
+        
+        success, completion_result = self.run_test(
+            "Complete Production", 
+            "POST", 
+            f"production/complete/{wo_id}", 
+            200, 
+            completion_data
+        )
+        
+        if success and completion_result:
+            print(f"   Production completed: {completion_result}")
+            good_qty = completion_result.get('good_qty', 0)
+            print(f"   Good quantity produced: {good_qty}")
+        
+        # Verify inventory transaction was created
+        success, transactions = self.run_test("Get Production Transactions", "GET", "inventory-transactions", 200)
+        if success and transactions:
+            prod_txns = [t for t in transactions if t.get('txn_ref_id') == wo_id and t.get('txn_type') == 'PRODUCTION']
+            if prod_txns:
+                print(f"   ✅ Production inventory transaction created: {prod_txns[0].get('qty')} units")
+                print(f"   Balance qty: {prod_txns[0].get('balance_qty')}")
+            else:
+                print("   ❌ No production inventory transaction found")
+        
+        # Verify inventory summary was updated
+        success, inv_after = self.run_test("Get Inventory After Production", "GET", "inventory", 200)
+        if success:
+            item_inv_after = [i for i in inv_after if i.get('item_id') == test_wo.get('item_id') 
+                             and i.get('warehouse_id') == warehouse['id']]
+            qty_after = item_inv_after[0].get('qty', 0) if item_inv_after else 0
+            print(f"   Inventory after completion: {qty_after}")
+            
+            expected_increase = completion_data['good_qty']
+            if qty_after >= qty_before + expected_increase:
+                print(f"   ✅ Inventory correctly increased by {expected_increase}")
+                self.inventory_flow_results['produced_item_id'] = test_wo.get('item_id')
+                self.inventory_flow_results['produced_qty'] = expected_increase
+            else:
+                print(f"   ❌ Inventory increase incorrect. Expected: +{expected_increase}, Actual: +{qty_after - qty_before}")
+
+    def test_dispatch_apis(self):
+        """Test dispatch APIs with FIFO consumption"""
+        print("\n=== TESTING DISPATCH APIs ===")
+        
+        if not self.test_data.get('customers') or not self.test_data.get('items') or not self.test_data.get('warehouses'):
+            print("❌ Cannot test dispatch - missing master data")
+            return
+        
+        # Get FG items for dispatch
+        fg_items = [i for i in self.test_data['items'] if i.get('category') == 'FG']
+        if not fg_items:
+            print("❌ No FG items found for dispatch testing")
+            return
+        
+        customer = self.test_data['customers'][0]
+        fg_item = fg_items[0]
+        warehouse = self.test_data['warehouses'][0]
+        
+        # Get inventory before dispatch
+        success, inv_before = self.run_test("Get Inventory Before Dispatch", "GET", "inventory", 200)
+        if success:
+            fg_inv_before = [i for i in inv_before if i.get('item_id') == fg_item['id'] 
+                            and i.get('warehouse_id') == warehouse['id']]
+            fg_qty_before = fg_inv_before[0].get('qty', 0) if fg_inv_before else 0
+            print(f"   FG inventory before dispatch: {fg_qty_before}")
+            
+            if fg_qty_before < 10:
+                print("   ❌ Insufficient FG inventory for dispatch test")
+                return
+        
+        # Create dispatch
+        today = datetime.now().strftime('%Y-%m-%d')
+        test_dispatch = {
+            "invoice_number": f"INV-TEST-{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            "customer_id": customer['id'],
+            "item_id": fg_item['id'],
+            "dispatch_date": today,
+            "qty": 5.0,
+            "warehouse_id": warehouse['id'],
+            "status": "DISPATCHED"
+        }
+        
+        success, dispatch = self.run_test("Create Dispatch", "POST", "dispatch/create", 200, test_dispatch)
+        if success and dispatch:
+            print(f"   Created dispatch: {dispatch.get('invoice_number')} for {dispatch.get('qty')} units")
+            bom_consumed = dispatch.get('bom_consumed', {})
+            if bom_consumed:
+                print(f"   BOM consumed: {bom_consumed}")
+            else:
+                print("   No BOM consumption recorded")
+        
+        # List dispatches
+        success, dispatches = self.run_test("List Dispatches", "GET", "dispatch", 200)
+        if success and dispatches:
+            print(f"   Found {len(dispatches)} dispatch records")
+        
+        # Verify inventory was consumed using FIFO
+        success, inv_after = self.run_test("Get Inventory After Dispatch", "GET", "inventory", 200)
+        if success:
+            fg_inv_after = [i for i in inv_after if i.get('item_id') == fg_item['id'] 
+                           and i.get('warehouse_id') == warehouse['id']]
+            fg_qty_after = fg_inv_after[0].get('qty', 0) if fg_inv_after else 0
+            print(f"   FG inventory after dispatch: {fg_qty_after}")
+            
+            expected_decrease = test_dispatch['qty']
+            actual_decrease = fg_qty_before - fg_qty_after
+            if actual_decrease >= expected_decrease:
+                print(f"   ✅ FG inventory correctly decreased by {actual_decrease}")
+            else:
+                print(f"   ❌ FG inventory decrease incorrect. Expected: -{expected_decrease}, Actual: -{actual_decrease}")
+
+    def test_inventory_transactions_audit(self):
+        """Test inventory transactions audit trail"""
+        print("\n=== TESTING INVENTORY TRANSACTIONS AUDIT ===")
+        
+        # Get all transactions
+        success, all_txns = self.run_test("Get All Transactions", "GET", "inventory-transactions", 200)
+        if success and all_txns:
+            print(f"   Found {len(all_txns)} total transactions")
+            
+            # Group by transaction type
+            txn_types = {}
+            for txn in all_txns:
+                txn_type = txn.get('txn_type', 'UNKNOWN')
+                txn_types[txn_type] = txn_types.get(txn_type, 0) + 1
+            
+            print("   Transaction types:")
+            for txn_type, count in txn_types.items():
+                print(f"     {txn_type}: {count}")
+        
+        # Test filtering by item_id
+        if self.inventory_flow_results.get('test_grn_item_id'):
+            item_id = self.inventory_flow_results['test_grn_item_id']
+            success, item_txns = self.run_test(
+                "Get Transactions by Item", 
+                "GET", 
+                "inventory-transactions", 
+                200, 
+                params={"item_id": item_id}
+            )
+            if success and item_txns:
+                print(f"   Found {len(item_txns)} transactions for item {item_id}")
+        
+        # Test filtering by warehouse_id
+        if self.test_data.get('warehouses'):
+            warehouse_id = self.test_data['warehouses'][0]['id']
+            success, wh_txns = self.run_test(
+                "Get Transactions by Warehouse", 
+                "GET", 
+                "inventory-transactions", 
+                200, 
+                params={"warehouse_id": warehouse_id}
+            )
+            if success and wh_txns:
+                print(f"   Found {len(wh_txns)} transactions for warehouse {warehouse_id}")
+
 def main():
-    print("🚀 Starting Mini-ERP Backend API Testing")
-    print("=" * 50)
+    print("🚀 Starting Mini-ERP Inventory Flow Backend API Testing")
+    print("=" * 60)
     
     tester = MiniERPTester()
     
-    # Run all tests
+    # Run all tests in sequence
     tester.test_basic_endpoints()
     tester.test_dashboard_kpis()
+    tester.test_warehouse_apis()
     tester.test_schedule_workflow()
     tester.test_mrp_workflow()
     tester.test_procurement_workflow()
     tester.test_production_workflow()
+    
+    # Test inventory flow APIs
+    print("\n" + "="*60)
+    print("🔄 TESTING INVENTORY FLOW APIs")
+    print("="*60)
+    
+    tester.test_grn_apis()
+    tester.test_grn_qa_approval()
+    tester.test_grn_qa_rejection()
+    tester.test_production_execution_apis()
+    tester.test_dispatch_apis()
+    tester.test_inventory_transactions_audit()
     
     # Final results
     print(f"\n📊 FINAL RESULTS")
     print(f"Tests passed: {tester.tests_passed}/{tester.tests_run}")
     success_rate = (tester.tests_passed / tester.tests_run * 100) if tester.tests_run > 0 else 0
     print(f"Success rate: {success_rate:.1f}%")
+    
+    # Summary of inventory flow testing
+    print(f"\n🔄 INVENTORY FLOW SUMMARY")
+    if tester.inventory_flow_results:
+        print("Key test results:")
+        for key, value in tester.inventory_flow_results.items():
+            print(f"  {key}: {value}")
     
     return 0 if tester.tests_passed == tester.tests_run else 1
 
