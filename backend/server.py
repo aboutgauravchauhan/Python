@@ -437,12 +437,59 @@ async def get_skills():
 # ============ CORE WORKFLOW APIs ============
 
 # Inventory APIs
-@api_router.get("/inventory", response_model=List[Inventory])
+@api_router.get("/inventory")
 async def get_inventory():
+    """Get inventory with dynamic safety stock and status based on daily demand"""
     inv = await db.inventory.find({}, {"_id": 0}).to_list(1000)
+    
+    # Get all daily demands to calculate average daily demand per item
+    daily_demands = await db.daily_demand.find({}, {"_id": 0}).to_list(10000)
+    
+    # Calculate average daily demand per item
+    item_demand = defaultdict(list)
+    for dd in daily_demands:
+        item_demand[dd['item_id']].append(dd['qty'])
+    
+    avg_daily_demand = {}
+    for item_id, demands in item_demand.items():
+        avg_daily_demand[item_id] = sum(demands) / len(demands) if demands else 0
+    
+    # Enhance inventory with dynamic calculations
     for i in inv:
         if isinstance(i.get('last_txn_ts'), str):
             i['last_txn_ts'] = datetime.fromisoformat(i['last_txn_ts'])
+        
+        item_id = i['item_id']
+        current_qty = i['qty']
+        daily_demand = avg_daily_demand.get(item_id, 0)
+        
+        # Dynamic safety stock = 1 day demand
+        i['safety_stock'] = daily_demand
+        i['daily_demand'] = daily_demand
+        
+        # Calculate days of stock available
+        if daily_demand > 0:
+            days_of_stock = current_qty / daily_demand
+            i['days_of_stock'] = round(days_of_stock, 2)
+            
+            # Determine status
+            if days_of_stock >= 5:
+                i['status'] = 'EXCESS'
+            elif days_of_stock > 2:
+                i['status'] = 'OVERSTOCK'
+            elif days_of_stock >= 2:
+                i['status'] = 'OK'
+            elif days_of_stock >= 1:
+                i['status'] = 'LOW'
+            else:
+                i['status'] = 'CRITICAL_LOW'
+        else:
+            i['days_of_stock'] = 0
+            i['status'] = 'NO_DEMAND'
+        
+        # Reorder point = 2 days demand
+        i['reorder_point'] = daily_demand * 2
+    
     return inv
 
 @api_router.post("/inventory", response_model=Inventory)
