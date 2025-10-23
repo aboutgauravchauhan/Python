@@ -378,12 +378,12 @@ const GrnView = () => {
             </div>
             <div className="col-span-2">
               <Label htmlFor="po_id">PO Number (Optional)</Label>
-              <Select value={newGrn.po_id} onValueChange={(val) => setNewGrn({ ...newGrn, po_id: val })}>
+              <Select value={newGrn.po_id || "NONE"} onValueChange={(val) => setNewGrn({ ...newGrn, po_id: val === "NONE" ? "" : val })}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select PO (optional)" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">None</SelectItem>
+                  <SelectItem value="NONE">None</SelectItem>
                   {pos.map(p => (
                     <SelectItem key={p.id} value={p.id}>{p.po_number}</SelectItem>
                   ))}
