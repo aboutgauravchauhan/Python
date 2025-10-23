@@ -1021,6 +1021,97 @@ async def get_production_orders():
             w['created_ts'] = datetime.fromisoformat(w['created_ts'])
     return wos
 
+class ProductionCompletionData(BaseModel):
+    good_qty: float
+    scrap_qty: float
+    warehouse_id: str
+
+@api_router.post("/production/start/{wo_id}")
+async def start_production(wo_id: str):
+    """Start a production order"""
+    wo = await db.production_orders.find_one({"id": wo_id}, {"_id": 0})
+    if not wo:
+        raise HTTPException(status_code=404, detail="Work Order not found")
+    
+    if wo['status'] != 'PLANNED':
+        raise HTTPException(status_code=400, detail="Work Order cannot be started")
+    
+    await db.production_orders.update_one(
+        {"id": wo_id},
+        {"$set": {"status": "RUNNING"}}
+    )
+    
+    return {"message": "Production started", "wo_id": wo_id}
+
+@api_router.post("/production/complete/{wo_id}")
+async def complete_production(wo_id: str, completion: ProductionCompletionData):
+    """Complete production and add finished goods to inventory"""
+    wo = await db.production_orders.find_one({"id": wo_id}, {"_id": 0})
+    if not wo:
+        raise HTTPException(status_code=404, detail="Work Order not found")
+    
+    if wo['status'] == 'COMPLETED':
+        raise HTTPException(status_code=400, detail="Work Order already completed")
+    
+    # Update work order
+    await db.production_orders.update_one(
+        {"id": wo_id},
+        {"$set": {
+            "status": "COMPLETED",
+            "good_qty": completion.good_qty,
+            "scrap_qty": completion.scrap_qty
+        }}
+    )
+    
+    # Create inventory transaction for good quantity
+    if completion.good_qty > 0:
+        inv_txn = {
+            "id": str(uuid.uuid4()),
+            "warehouse_id": completion.warehouse_id,
+            "item_id": wo['item_id'],
+            "txn_type": "PRODUCTION",
+            "txn_ref_id": wo_id,
+            "qty": completion.good_qty,
+            "balance_qty": completion.good_qty,
+            "txn_date": wo['prod_date'],
+            "created_ts": datetime.now(timezone.utc).isoformat()
+        }
+        await db.inventory_transactions.insert_one(inv_txn)
+        
+        # Update inventory summary
+        existing_inv = await db.inventory.find_one({
+            "warehouse_id": completion.warehouse_id,
+            "item_id": wo['item_id']
+        }, {"_id": 0})
+        
+        if existing_inv:
+            new_qty = existing_inv['qty'] + completion.good_qty
+            await db.inventory.update_one(
+                {"id": existing_inv['id']},
+                {"$set": {
+                    "qty": new_qty,
+                    "last_txn_ts": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+        else:
+            new_inv = {
+                "id": str(uuid.uuid4()),
+                "warehouse_id": completion.warehouse_id,
+                "item_id": wo['item_id'],
+                "qty": completion.good_qty,
+                "allocated": 0,
+                "safety_stock": 0,
+                "reorder_point": 0,
+                "last_txn_ts": datetime.now(timezone.utc).isoformat()
+            }
+            await db.inventory.insert_one(new_inv)
+    
+    return {
+        "message": "Production completed and inventory updated",
+        "good_qty": completion.good_qty,
+        "scrap_qty": completion.scrap_qty
+    }
+
 # Dashboard KPIs
 @api_router.get("/dashboard/kpis")
 async def get_dashboard_kpis():
