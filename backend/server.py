@@ -444,17 +444,33 @@ async def get_inventory():
     """Get inventory with dynamic safety stock and status based on daily demand"""
     inv = await db.inventory.find({}, {"_id": 0}).to_list(1000)
     
-    # Get all daily demands to calculate average daily demand per item
+    # Get all daily demands (for FG items from customer schedules)
     daily_demands = await db.daily_demand.find({}, {"_id": 0}).to_list(10000)
     
-    # Calculate average daily demand per item
-    item_demand = defaultdict(list)
+    # Calculate average daily demand per item from customer schedules
+    item_demand_from_schedule = defaultdict(list)
     for dd in daily_demands:
-        item_demand[dd['item_id']].append(dd['qty'])
+        item_demand_from_schedule[dd['item_id']].append(dd['qty'])
     
+    # Get MRP requirements (for all items including SFG, RM, BOP)
+    mrp_requirements = await db.mrp_requirements.find({}, {"_id": 0}).to_list(10000)
+    
+    # Calculate average daily demand per item from MRP
+    item_demand_from_mrp = defaultdict(list)
+    for mrp in mrp_requirements:
+        item_demand_from_mrp[mrp['item_id']].append(mrp['qty'])
+    
+    # Combine demand calculations
     avg_daily_demand = {}
-    for item_id, demands in item_demand.items():
+    
+    # For items with customer demand (FG items), use that
+    for item_id, demands in item_demand_from_schedule.items():
         avg_daily_demand[item_id] = sum(demands) / len(demands) if demands else 0
+    
+    # For items without customer demand, use MRP requirements
+    for item_id, demands in item_demand_from_mrp.items():
+        if item_id not in avg_daily_demand:
+            avg_daily_demand[item_id] = sum(demands) / len(demands) if demands else 0
     
     # Enhance inventory with dynamic calculations
     for i in inv:
