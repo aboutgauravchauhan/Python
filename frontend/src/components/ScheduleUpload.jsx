@@ -228,13 +228,13 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
         </CardContent>
       </Card>
 
-      {schedules.length > 0 && (
+      {schedulesToUpload.length > 0 && (
         <Card data-testid="schedule-list-card">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle>Schedules to Upload</CardTitle>
-                <CardDescription>{schedules.length} schedule(s) ready</CardDescription>
+                <CardDescription>{schedulesToUpload.length} schedule(s) ready</CardDescription>
               </div>
               <Button
                 data-testid="upload-schedules-btn"
