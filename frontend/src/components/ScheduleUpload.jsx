@@ -14,7 +14,8 @@ const API = `${BACKEND_URL}/api`;
 const ScheduleUpload = ({ onUploadSuccess }) => {
   const [customers, setCustomers] = useState([]);
   const [items, setItems] = useState([]);
-  const [schedules, setSchedules] = useState([]);
+  const [schedulesToUpload, setSchedulesToUpload] = useState([]);
+  const [uploadedSchedules, setUploadedSchedules] = useState([]);
   const [newSchedule, setNewSchedule] = useState({
     customer_id: '',
     item_id: '',
