@@ -859,7 +859,9 @@ async def get_inventory_transactions(item_id: Optional[str] = None, warehouse_id
 class ScheduleUpload(BaseModel):
     customer_id: str
     item_id: str
-    month_year: str
+    month_year: Optional[str] = None  # Keep for backward compatibility
+    start_date: str  # YYYY-MM-DD
+    end_date: str  # YYYY-MM-DD
     qty: int
 
 @api_router.post("/schedule/upload")
