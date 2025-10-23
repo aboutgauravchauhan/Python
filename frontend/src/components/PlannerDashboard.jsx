@@ -14,6 +14,8 @@ import ProcurementView from './ProcurementView';
 import ProductionView from './ProductionView';
 import MastersManagement from './MastersManagement';
 import InventoryView from './InventoryView';
+import GrnView from './GrnView';
+import DispatchView from './DispatchView';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
