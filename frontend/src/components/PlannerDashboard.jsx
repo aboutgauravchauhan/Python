@@ -12,6 +12,7 @@ import DailyDemandView from './DailyDemandView';
 import MrpView from './MrpView';
 import ProcurementView from './ProcurementView';
 import ProductionView from './ProductionView';
+import ProductionExecutionView from './ProductionExecutionView';
 import MastersManagement from './MastersManagement';
 import InventoryView from './InventoryView';
 import GrnView from './GrnView';
