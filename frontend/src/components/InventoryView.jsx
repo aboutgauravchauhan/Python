@@ -152,7 +152,10 @@ const InventoryView = () => {
   const uniqueCategories = [...new Set(items.map(i => i.category))];
 
   // Calculate summary stats
-  const lowStockCount = filteredInventory.filter(inv => getStockStatus(inv) === 'low').length;
+  const criticalLowCount = filteredInventory.filter(inv => inv.status === 'CRITICAL_LOW').length;
+  const lowStockCount = filteredInventory.filter(inv => inv.status === 'LOW' || inv.status === 'CRITICAL_LOW').length;
+  const okCount = filteredInventory.filter(inv => inv.status === 'OK').length;
+  const overstockCount = filteredInventory.filter(inv => inv.status === 'OVERSTOCK' || inv.status === 'EXCESS').length;
   const totalValue = filteredInventory.reduce((sum, inv) => sum + inv.qty, 0);
 
   return (
