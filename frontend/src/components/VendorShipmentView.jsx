@@ -1,0 +1,417 @@
+import { useState, useEffect } from 'react';
+import axios from 'axios';
+import { Truck, Package, CheckCircle, Clock, Plus, ArrowRight } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+const VendorShipmentView = () => {
+  const [shipments, setShipments] = useState([]);
+  const [items, setItems] = useState([]);
+  const [vendors, setVendors] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
+  const [pos, setPos] = useState([]);
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [showStatusDialog, setShowStatusDialog] = useState(false);
+  const [selectedShipment, setSelectedShipment] = useState(null);
+  const [statusAction, setStatusAction] = useState('');
+  const [statusDate, setStatusDate] = useState(new Date().toISOString().split('T')[0]);
+  
+  const [newShipment, setNewShipment] = useState({
+    shipment_number: '',
+    po_id: '',
+    vendor_id: '',
+    item_id: '',
+    qty: 0,
+    warehouse_id: '',
+    shipment_status: 'READY_FOR_PICKUP',
+    ready_date: new Date().toISOString().split('T')[0]
+  });
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [shipmentRes, itemRes, vendorRes, whRes, poRes] = await Promise.all([
+        axios.get(`${API}/vendor-shipment`),
+        axios.get(`${API}/items`),
+        axios.get(`${API}/vendors`),
+        axios.get(`${API}/warehouses`),
+        axios.get(`${API}/procurement/pos`)
+      ]);
+      setShipments(shipmentRes.data);
+      setItems(itemRes.data);
+      setVendors(vendorRes.data);
+      setWarehouses(whRes.data);
+      setPos(poRes.data);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      toast.error('Failed to load data');
+    }
+  };
+
+  const getItemInfo = (id) => {
+    const item = items.find(i => i.id === id);
+    return item ? `${item.part_number} - ${item.description}` : id;
+  };
+
+  const getVendorName = (id) => vendors.find(v => v.id === id)?.name || 'N/A';
+  const getWarehouseName = (id) => warehouses.find(w => w.id === id)?.name || 'N/A';
+  const getPoNumber = (id) => pos.find(p => p.id === id)?.po_number || 'N/A';
+
+  const handleCreateShipment = async () => {
+    if (!newShipment.shipment_number || !newShipment.po_id || !newShipment.vendor_id || 
+        !newShipment.item_id || !newShipment.warehouse_id || newShipment.qty <= 0) {
+      toast.error('Please fill all required fields');
+      return;
+    }
+
+    try {
+      await axios.post(`${API}/vendor-shipment/create`, newShipment);
+      toast.success('Vendor shipment created successfully');
+      setShowCreateDialog(false);
+      setNewShipment({
+        shipment_number: '',
+        po_id: '',
+        vendor_id: '',
+        item_id: '',
+        qty: 0,
+        warehouse_id: '',
+        shipment_status: 'READY_FOR_PICKUP',
+        ready_date: new Date().toISOString().split('T')[0]
+      });
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to create shipment');
+    }
+  };
+
+  const openStatusDialog = (shipment, action) => {
+    setSelectedShipment(shipment);
+    setStatusAction(action);
+    setStatusDate(new Date().toISOString().split('T')[0]);
+    setShowStatusDialog(true);
+  };
+
+  const handleStatusUpdate = async () => {
+    if (!selectedShipment) return;
+
+    try {
+      let endpoint = '';
+      let params = {};
+      
+      if (statusAction === 'ready') {
+        endpoint = `${API}/vendor-shipment/${selectedShipment.id}/mark-ready`;
+        params = { ready_date: statusDate };
+      } else if (statusAction === 'in_transit') {
+        endpoint = `${API}/vendor-shipment/${selectedShipment.id}/mark-in-transit`;
+        params = { pickup_date: statusDate };
+      } else if (statusAction === 'received') {
+        endpoint = `${API}/vendor-shipment/${selectedShipment.id}/mark-received`;
+        params = { received_date: statusDate, create_grn: true };
+      }
+      
+      const response = await axios.post(endpoint, null, { params });
+      toast.success(response.data.message);
+      
+      if (response.data.grn_created) {
+        toast.info(`GRN created automatically: ${response.data.grn_id}`, { duration: 5000 });
+      }
+      
+      setShowStatusDialog(false);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || `Failed to update shipment status`);
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case 'READY_FOR_PICKUP':
+        return <Badge className="bg-blue-100 text-blue-800">Ready for Pickup</Badge>;
+      case 'IN_TRANSIT':
+        return <Badge className="bg-orange-100 text-orange-800">In Transit</Badge>;
+      case 'RECEIVED':
+        return <Badge className="bg-green-100 text-green-800">Received</Badge>;
+      default:
+        return <Badge>{status}</Badge>;
+    }
+  };
+
+  const getNextAction = (shipment) => {
+    if (shipment.shipment_status === 'READY_FOR_PICKUP') {
+      return (
+        <Button
+          size="sm"
+          className="bg-orange-600 hover:bg-orange-700"
+          onClick={() => openStatusDialog(shipment, 'in_transit')}
+        >
+          <Truck className="h-4 w-4 mr-1" />
+          Mark In Transit
+        </Button>
+      );
+    } else if (shipment.shipment_status === 'IN_TRANSIT') {
+      return (
+        <Button
+          size="sm"
+          className="bg-green-600 hover:bg-green-700"
+          onClick={() => openStatusDialog(shipment, 'received')}
+        >
+          <CheckCircle className="h-4 w-4 mr-1" />
+          Mark Received & Create GRN
+        </Button>
+      );
+    } else {
+      return <span className="text-sm text-gray-500">Complete</span>;
+    }
+  };
+
+  // Group shipments by status
+  const readyShipments = shipments.filter(s => s.shipment_status === 'READY_FOR_PICKUP');
+  const transitShipments = shipments.filter(s => s.shipment_status === 'IN_TRANSIT');
+  const receivedShipments = shipments.filter(s => s.shipment_status === 'RECEIVED');
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-2xl font-bold">Vendor Shipment Tracking</h2>
+          <p className="text-gray-500">Track inbound shipments from vendors for milk run planning</p>
+        </div>
+        <Button onClick={() => setShowCreateDialog(true)}>
+          <Plus className="mr-2 h-4 w-4" />
+          Create Shipment
+        </Button>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-gray-500">Ready for Pickup</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600">{readyShipments.length}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-gray-500">In Transit</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-orange-600">{transitShipments.length}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-gray-500">Received</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-600">{receivedShipments.length}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Shipments by Status */}
+      {[
+        { title: 'Ready for Pickup', icon: Clock, data: readyShipments, color: 'blue' },
+        { title: 'In Transit', icon: Truck, data: transitShipments, color: 'orange' },
+        { title: 'Received', icon: CheckCircle, data: receivedShipments, color: 'green' }
+      ].map(({ title, icon: Icon, data, color }) => data.length > 0 && (
+        <Card key={title}>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Icon className={`h-5 w-5 text-${color}-600`} />
+              {title} ({data.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="relative w-full overflow-auto">
+              <table className="w-full caption-bottom text-sm">
+                <thead className="[&_tr]:border-b">
+                  <tr className="border-b transition-colors hover:bg-muted/50">
+                    <th className="h-10 px-2 text-left align-middle font-medium">Shipment #</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">PO Number</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Vendor</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Item</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Quantity</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Warehouse</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Status</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Dates</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="[&_tr:last-child]:border-0">
+                  {data.map((shipment) => (
+                    <tr key={shipment.id} className="border-b transition-colors hover:bg-muted/50">
+                      <td className="p-2 align-middle font-medium">{shipment.shipment_number}</td>
+                      <td className="p-2 align-middle">{getPoNumber(shipment.po_id)}</td>
+                      <td className="p-2 align-middle">{getVendorName(shipment.vendor_id)}</td>
+                      <td className="p-2 align-middle">{getItemInfo(shipment.item_id)}</td>
+                      <td className="p-2 align-middle">{shipment.qty}</td>
+                      <td className="p-2 align-middle">{getWarehouseName(shipment.warehouse_id)}</td>
+                      <td className="p-2 align-middle">{getStatusBadge(shipment.shipment_status)}</td>
+                      <td className="p-2 align-middle text-sm">
+                        {shipment.ready_date && <div>Ready: {shipment.ready_date}</div>}
+                        {shipment.pickup_date && <div>Pickup: {shipment.pickup_date}</div>}
+                        {shipment.received_date && <div>Received: {shipment.received_date}</div>}
+                      </td>
+                      <td className="p-2 align-middle">{getNextAction(shipment)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+
+      {/* Create Shipment Dialog */}
+      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Create Vendor Shipment</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-4 py-4">
+            <div>
+              <Label htmlFor="shipment_number">Shipment Number *</Label>
+              <Input
+                id="shipment_number"
+                value={newShipment.shipment_number}
+                onChange={(e) => setNewShipment({ ...newShipment, shipment_number: e.target.value })}
+                placeholder="SHIP-001"
+              />
+            </div>
+            <div>
+              <Label htmlFor="ready_date">Ready Date *</Label>
+              <Input
+                id="ready_date"
+                type="date"
+                value={newShipment.ready_date}
+                onChange={(e) => setNewShipment({ ...newShipment, ready_date: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="po">Purchase Order *</Label>
+              <Select value={newShipment.po_id} onValueChange={(val) => setNewShipment({ ...newShipment, po_id: val })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select PO" />
+                </SelectTrigger>
+                <SelectContent>
+                  {pos.map(p => (
+                    <SelectItem key={p.id} value={p.id}>{p.po_number}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="vendor">Vendor *</Label>
+              <Select value={newShipment.vendor_id} onValueChange={(val) => setNewShipment({ ...newShipment, vendor_id: val })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select vendor" />
+                </SelectTrigger>
+                <SelectContent>
+                  {vendors.map(v => (
+                    <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="item">Item *</Label>
+              <Select value={newShipment.item_id} onValueChange={(val) => setNewShipment({ ...newShipment, item_id: val })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select item" />
+                </SelectTrigger>
+                <SelectContent>
+                  {items.map(i => (
+                    <SelectItem key={i.id} value={i.id}>
+                      {i.part_number} - {i.description}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="warehouse">Warehouse *</Label>
+              <Select value={newShipment.warehouse_id} onValueChange={(val) => setNewShipment({ ...newShipment, warehouse_id: val })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select warehouse" />
+                </SelectTrigger>
+                <SelectContent>
+                  {warehouses.map(w => (
+                    <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="col-span-2">
+              <Label htmlFor="qty">Quantity *</Label>
+              <Input
+                id="qty"
+                type="number"
+                value={newShipment.qty}
+                onChange={(e) => setNewShipment({ ...newShipment, qty: parseFloat(e.target.value) || 0 })}
+                placeholder="0"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
+            <Button onClick={handleCreateShipment}>Create Shipment</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Status Update Dialog */}
+      <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {statusAction === 'ready' && 'Mark as Ready for Pickup'}
+              {statusAction === 'in_transit' && 'Mark as In Transit'}
+              {statusAction === 'received' && 'Mark as Received & Create GRN'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <Label htmlFor="status_date">
+              {statusAction === 'ready' && 'Ready Date'}
+              {statusAction === 'in_transit' && 'Pickup Date'}
+              {statusAction === 'received' && 'Received Date'}
+            </Label>
+            <Input
+              id="status_date"
+              type="date"
+              value={statusDate}
+              onChange={(e) => setStatusDate(e.target.value)}
+            />
+            {statusAction === 'received' && (
+              <p className="text-sm text-gray-600 mt-2">
+                A GRN will be automatically created with PENDING QA status
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowStatusDialog(false)}>Cancel</Button>
+            <Button onClick={handleStatusUpdate}>
+              Update Status
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default VendorShipmentView;
