@@ -223,7 +223,8 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
                 <TableRow>
                   <TableHead>Customer</TableHead>
                   <TableHead>Item</TableHead>
-                  <TableHead>Month</TableHead>
+                  <TableHead>Start Date</TableHead>
+                  <TableHead>End Date</TableHead>
                   <TableHead>Quantity</TableHead>
                   <TableHead>Action</TableHead>
                 </TableRow>
@@ -233,7 +234,8 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
                   <TableRow key={schedule.temp_id || schedule.id}>
                     <TableCell>{getCustomerName(schedule.customer_id)}</TableCell>
                     <TableCell>{getItemDesc(schedule.item_id)}</TableCell>
-                    <TableCell>{schedule.month_year}</TableCell>
+                    <TableCell>{schedule.start_date || schedule.month_year}</TableCell>
+                    <TableCell>{schedule.end_date || '-'}</TableCell>
                     <TableCell>{schedule.qty}</TableCell>
                     <TableCell>
                       <Button
