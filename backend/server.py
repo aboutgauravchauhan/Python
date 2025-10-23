@@ -233,6 +233,23 @@ class Dispatch(BaseModel):
     warehouse_id: str
     created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+class VendorShipment(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    shipment_number: str
+    po_id: str
+    vendor_id: str
+    item_id: str
+    qty: float
+    shipment_status: str  # READY_FOR_PICKUP/IN_TRANSIT/RECEIVED
+    ready_date: Optional[str] = None  # YYYY-MM-DD
+    pickup_date: Optional[str] = None  # YYYY-MM-DD
+    received_date: Optional[str] = None  # YYYY-MM-DD
+    warehouse_id: str
+    remarks: Optional[str] = None
+    grn_id: Optional[str] = None  # Linked GRN after received
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 # ============ MASTER DATA CRUD APIs ============
 
 @api_router.get("/")
