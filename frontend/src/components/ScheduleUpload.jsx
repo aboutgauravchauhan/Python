@@ -94,13 +94,15 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
       const payload = schedules.map(s => ({
         customer_id: s.customer_id,
         item_id: s.item_id,
-        month_year: s.month_year,
+        start_date: s.start_date,
+        end_date: s.end_date,
         qty: parseInt(s.qty)
       }));
 
       const response = await axios.post(`${API}/schedule/upload`, payload);
       toast.success(`Uploaded ${response.data.uploaded} schedules, created ${response.data.daily_created} daily demands`);
       setSchedules([]);
+      fetchSchedules();
       if (onUploadSuccess) onUploadSuccess();
     } catch (error) {
       toast.error('Upload failed: ' + (error.response?.data?.detail || error.message));
