@@ -206,55 +206,57 @@ const GrnView = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>GRN Number</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Vendor</TableHead>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Quantity</TableHead>
-                  <TableHead>Warehouse</TableHead>
-                  <TableHead>PO Number</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pendingGrns.map((grn) => (
-                  <TableRow key={grn.id}>
-                    <TableCell className="font-medium">{grn.grn_number}</TableCell>
-                    <TableCell>{grn.received_date}</TableCell>
-                    <TableCell>{getVendorName(grn.vendor_id)}</TableCell>
-                    <TableCell>{getItemInfo(grn.item_id)}</TableCell>
-                    <TableCell>{grn.qty}</TableCell>
-                    <TableCell>{getWarehouseName(grn.warehouse_id)}</TableCell>
-                    <TableCell>{grn.po_id ? getPoNumber(grn.po_id) : '-'}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="text-green-600 hover:bg-green-50"
-                          onClick={() => openQADialog(grn, 'approve')}
-                        >
-                          <CheckCircle className="h-4 w-4 mr-1" />
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="text-red-600 hover:bg-red-50"
-                          onClick={() => openQADialog(grn, 'reject')}
-                        >
-                          <X className="h-4 w-4 mr-1" />
-                          Reject
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <div className="relative w-full overflow-auto">
+              <table className="w-full caption-bottom text-sm">
+                <thead className="[&_tr]:border-b">
+                  <tr className="border-b transition-colors hover:bg-muted/50">
+                    <th className="h-10 px-2 text-left align-middle font-medium">GRN Number</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Date</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Vendor</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Item</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Quantity</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Warehouse</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">PO Number</th>
+                    <th className="h-10 px-2 text-left align-middle font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="[&_tr:last-child]:border-0">
+                  {pendingGrns.map((grn) => (
+                    <tr key={grn.id} className="border-b transition-colors hover:bg-muted/50">
+                      <td className="p-2 align-middle font-medium">{grn.grn_number}</td>
+                      <td className="p-2 align-middle">{grn.received_date}</td>
+                      <td className="p-2 align-middle">{getVendorName(grn.vendor_id)}</td>
+                      <td className="p-2 align-middle">{getItemInfo(grn.item_id)}</td>
+                      <td className="p-2 align-middle">{grn.qty}</td>
+                      <td className="p-2 align-middle">{getWarehouseName(grn.warehouse_id)}</td>
+                      <td className="p-2 align-middle">{grn.po_id ? getPoNumber(grn.po_id) : '-'}</td>
+                      <td className="p-2 align-middle">
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-green-600 hover:bg-green-50"
+                            onClick={() => openQADialog(grn, 'approve')}
+                          >
+                            <CheckCircle className="h-4 w-4 mr-1" />
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-red-600 hover:bg-red-50"
+                            onClick={() => openQADialog(grn, 'reject')}
+                          >
+                            <X className="h-4 w-4 mr-1" />
+                            Reject
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       )}
