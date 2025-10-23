@@ -15,6 +15,7 @@ import ProductionView from './ProductionView';
 import ProductionExecutionView from './ProductionExecutionView';
 import MastersManagement from './MastersManagement';
 import InventoryView from './InventoryView';
+import VendorShipmentView from './VendorShipmentView';
 import GrnView from './GrnView';
 import DispatchView from './DispatchView';
 
