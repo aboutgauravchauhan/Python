@@ -959,6 +959,20 @@ async def get_monthly_schedules():
             s['created_ts'] = datetime.fromisoformat(s['created_ts'])
     return schedules
 
+@api_router.delete("/schedule/all")
+async def delete_all_schedules():
+    """Delete all schedules and daily demands (reset) - MUST be before /{schedule_id} route"""
+    schedule_result = await db.customer_monthly_schedule.delete_many({})
+    demand_result = await db.daily_demand.delete_many({})
+    mrp_result = await db.mrp_requirements.delete_many({})
+    
+    return {
+        "message": "All schedules, daily demands, and MRP requirements cleared",
+        "schedules_deleted": schedule_result.deleted_count,
+        "daily_demands_deleted": demand_result.deleted_count,
+        "mrp_requirements_deleted": mrp_result.deleted_count
+    }
+
 @api_router.delete("/schedule/{schedule_id}")
 async def delete_schedule(schedule_id: str):
     """Delete a schedule and its related daily demand records"""
@@ -986,20 +1000,6 @@ async def delete_schedule(schedule_id: str):
     else:
         # For old format with month_year
         return {"message": "Schedule deleted", "daily_demands_deleted": 0}
-
-@api_router.delete("/schedule/all")
-async def delete_all_schedules():
-    """Delete all schedules and daily demands (reset)"""
-    schedule_result = await db.customer_monthly_schedule.delete_many({})
-    demand_result = await db.daily_demand.delete_many({})
-    mrp_result = await db.mrp_requirements.delete_many({})
-    
-    return {
-        "message": "All schedules, daily demands, and MRP requirements cleared",
-        "schedules_deleted": schedule_result.deleted_count,
-        "daily_demands_deleted": demand_result.deleted_count,
-        "mrp_requirements_deleted": mrp_result.deleted_count
-    }
 
 @api_router.get("/schedule/daily", response_model=List[DailyDemand])
 async def get_daily_demand(start_date: Optional[str] = None, end_date: Optional[str] = None):
