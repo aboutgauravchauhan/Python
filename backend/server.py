@@ -444,6 +444,250 @@ async def get_warehouses():
             w['created_ts'] = datetime.fromisoformat(w['created_ts'])
     return whs
 
+@api_router.post("/warehouses", response_model=Warehouse)
+async def create_warehouse(warehouse: Warehouse):
+    doc = warehouse.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.warehouses.insert_one(doc)
+    return warehouse
+
+# ============ GRN (Goods Receipt Note) APIs ============
+
+@api_router.post("/grn/create", response_model=GRN)
+async def create_grn(grn: GRN):
+    """Create a new GRN entry for goods receipt"""
+    doc = grn.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.grn.insert_one(doc)
+    return grn
+
+@api_router.get("/grn", response_model=List[GRN])
+async def get_grns():
+    """Get all GRN records"""
+    grns = await db.grn.find({}, {"_id": 0}).to_list(1000)
+    for g in grns:
+        if isinstance(g.get('created_ts'), str):
+            g['created_ts'] = datetime.fromisoformat(g['created_ts'])
+    return grns
+
+@api_router.post("/grn/{grn_id}/qa-approve")
+async def approve_grn_qa(grn_id: str, remarks: Optional[str] = None):
+    """Approve QA inspection and add to inventory with FIFO transaction"""
+    grn = await db.grn.find_one({"id": grn_id}, {"_id": 0})
+    if not grn:
+        raise HTTPException(status_code=404, detail="GRN not found")
+    
+    if grn['qa_status'] != 'PENDING':
+        raise HTTPException(status_code=400, detail="GRN already processed")
+    
+    # Update GRN status
+    await db.grn.update_one(
+        {"id": grn_id},
+        {"$set": {"qa_status": "APPROVED", "qa_remarks": remarks}}
+    )
+    
+    # Create inventory transaction (FIFO record)
+    inv_txn = {
+        "id": str(uuid.uuid4()),
+        "warehouse_id": grn['warehouse_id'],
+        "item_id": grn['item_id'],
+        "txn_type": "GRN",
+        "txn_ref_id": grn_id,
+        "qty": grn['qty'],
+        "balance_qty": grn['qty'],  # Initially full quantity available
+        "txn_date": grn['received_date'],
+        "created_ts": datetime.now(timezone.utc).isoformat()
+    }
+    await db.inventory_transactions.insert_one(inv_txn)
+    
+    # Update or create inventory summary
+    existing_inv = await db.inventory.find_one({
+        "warehouse_id": grn['warehouse_id'],
+        "item_id": grn['item_id']
+    }, {"_id": 0})
+    
+    if existing_inv:
+        new_qty = existing_inv['qty'] + grn['qty']
+        await db.inventory.update_one(
+            {"id": existing_inv['id']},
+            {"$set": {
+                "qty": new_qty,
+                "last_txn_ts": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+    else:
+        new_inv = {
+            "id": str(uuid.uuid4()),
+            "warehouse_id": grn['warehouse_id'],
+            "item_id": grn['item_id'],
+            "qty": grn['qty'],
+            "allocated": 0,
+            "safety_stock": 0,
+            "reorder_point": 0,
+            "last_txn_ts": datetime.now(timezone.utc).isoformat()
+        }
+        await db.inventory.insert_one(new_inv)
+    
+    return {"message": "GRN approved and added to inventory", "qty_added": grn['qty']}
+
+@api_router.post("/grn/{grn_id}/qa-reject")
+async def reject_grn_qa(grn_id: str, remarks: str):
+    """Reject QA inspection - do not add to inventory"""
+    grn = await db.grn.find_one({"id": grn_id}, {"_id": 0})
+    if not grn:
+        raise HTTPException(status_code=404, detail="GRN not found")
+    
+    if grn['qa_status'] != 'PENDING':
+        raise HTTPException(status_code=400, detail="GRN already processed")
+    
+    await db.grn.update_one(
+        {"id": grn_id},
+        {"$set": {"qa_status": "REJECTED", "qa_remarks": remarks}}
+    )
+    
+    return {"message": "GRN rejected", "remarks": remarks}
+
+# ============ DISPATCH/INVOICE APIs ============
+
+@api_router.post("/dispatch/create", response_model=Dispatch)
+async def create_dispatch(dispatch: Dispatch):
+    """Create dispatch/invoice with FIFO inventory consumption"""
+    
+    # Get BOM for the item
+    bom_items = await db.bom.find({"parent_item_id": dispatch.item_id}, {"_id": 0}).to_list(1000)
+    
+    bom_consumed = {}
+    
+    # For each BOM component, consume inventory using FIFO
+    for bom_item in bom_items:
+        child_item_id = bom_item['child_item_id']
+        required_qty = bom_item['qty_per'] * dispatch.qty
+        
+        # Get FIFO transactions with remaining balance
+        fifo_txns = await db.inventory_transactions.find({
+            "warehouse_id": dispatch.warehouse_id,
+            "item_id": child_item_id,
+            "balance_qty": {"$gt": 0}
+        }, {"_id": 0}).sort("txn_date", 1).to_list(1000)
+        
+        remaining_to_consume = required_qty
+        
+        for txn in fifo_txns:
+            if remaining_to_consume <= 0:
+                break
+            
+            consume_from_this = min(txn['balance_qty'], remaining_to_consume)
+            
+            # Update balance in transaction
+            new_balance = txn['balance_qty'] - consume_from_this
+            await db.inventory_transactions.update_one(
+                {"id": txn['id']},
+                {"$set": {"balance_qty": new_balance}}
+            )
+            
+            remaining_to_consume -= consume_from_this
+        
+        if remaining_to_consume > 0:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Insufficient inventory for item {child_item_id}. Short by {remaining_to_consume}"
+            )
+        
+        bom_consumed[child_item_id] = required_qty
+        
+        # Update inventory summary
+        inv = await db.inventory.find_one({
+            "warehouse_id": dispatch.warehouse_id,
+            "item_id": child_item_id
+        }, {"_id": 0})
+        
+        if inv:
+            await db.inventory.update_one(
+                {"id": inv['id']},
+                {"$set": {
+                    "qty": inv['qty'] - required_qty,
+                    "last_txn_ts": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+    
+    # Also consume the finished good itself using FIFO
+    fifo_txns = await db.inventory_transactions.find({
+        "warehouse_id": dispatch.warehouse_id,
+        "item_id": dispatch.item_id,
+        "balance_qty": {"$gt": 0}
+    }, {"_id": 0}).sort("txn_date", 1).to_list(1000)
+    
+    remaining_to_consume = dispatch.qty
+    
+    for txn in fifo_txns:
+        if remaining_to_consume <= 0:
+            break
+        
+        consume_from_this = min(txn['balance_qty'], remaining_to_consume)
+        
+        new_balance = txn['balance_qty'] - consume_from_this
+        await db.inventory_transactions.update_one(
+            {"id": txn['id']},
+            {"$set": {"balance_qty": new_balance}}
+        )
+        
+        remaining_to_consume -= consume_from_this
+    
+    if remaining_to_consume > 0:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Insufficient inventory for finished good {dispatch.item_id}. Short by {remaining_to_consume}"
+        )
+    
+    # Update FG inventory
+    fg_inv = await db.inventory.find_one({
+        "warehouse_id": dispatch.warehouse_id,
+        "item_id": dispatch.item_id
+    }, {"_id": 0})
+    
+    if fg_inv:
+        await db.inventory.update_one(
+            {"id": fg_inv['id']},
+            {"$set": {
+                "qty": fg_inv['qty'] - dispatch.qty,
+                "last_txn_ts": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+    
+    # Create dispatch record
+    dispatch.bom_consumed = bom_consumed
+    doc = dispatch.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.dispatch.insert_one(doc)
+    
+    return dispatch
+
+@api_router.get("/dispatch", response_model=List[Dispatch])
+async def get_dispatches():
+    """Get all dispatch records"""
+    dispatches = await db.dispatch.find({}, {"_id": 0}).to_list(1000)
+    for d in dispatches:
+        if isinstance(d.get('created_ts'), str):
+            d['created_ts'] = datetime.fromisoformat(d['created_ts'])
+    return dispatches
+
+# ============ INVENTORY TRANSACTIONS APIs ============
+
+@api_router.get("/inventory-transactions", response_model=List[InventoryTransaction])
+async def get_inventory_transactions(item_id: Optional[str] = None, warehouse_id: Optional[str] = None):
+    """Get inventory transactions for audit trail"""
+    query = {}
+    if item_id:
+        query['item_id'] = item_id
+    if warehouse_id:
+        query['warehouse_id'] = warehouse_id
+    
+    txns = await db.inventory_transactions.find(query, {"_id": 0}).sort("created_ts", -1).to_list(1000)
+    for t in txns:
+        if isinstance(t.get('created_ts'), str):
+            t['created_ts'] = datetime.fromisoformat(t['created_ts'])
+    return txns
+
 # Monthly Schedule Upload
 class ScheduleUpload(BaseModel):
     customer_id: str
