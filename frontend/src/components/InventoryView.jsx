@@ -161,39 +161,68 @@ const InventoryView = () => {
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-slate-500">Critical Low</p>
+                <p className="text-2xl font-bold text-red-600">{criticalLowCount}</p>
+                <p className="text-xs text-slate-400">&lt; 1 day stock</p>
+              </div>
+              <AlertTriangle className="w-8 h-8 text-red-600" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-slate-500">Low Stock</p>
+                <p className="text-2xl font-bold text-yellow-600">{lowStockCount}</p>
+                <p className="text-xs text-slate-400">1-2 days stock</p>
+              </div>
+              <TrendingDown className="w-8 h-8 text-yellow-500" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-slate-500">OK Stock</p>
+                <p className="text-2xl font-bold text-green-600">{okCount}</p>
+                <p className="text-xs text-slate-400">2+ days stock</p>
+              </div>
+              <Package className="w-8 h-8 text-green-500" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-slate-500">Overstock</p>
+                <p className="text-2xl font-bold text-blue-600">{overstockCount}</p>
+                <p className="text-xs text-slate-400">&gt; 2 days stock</p>
+              </div>
+              <TrendingUp className="w-8 h-8 text-blue-500" />
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-slate-500">Total SKUs</p>
                 <p className="text-2xl font-bold text-slate-900">{filteredInventory.length}</p>
+                <p className="text-xs text-slate-400">Total Qty: {totalValue.toFixed(0)}</p>
               </div>
-              <Package className="w-8 h-8 text-blue-500" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">Low Stock Items</p>
-                <p className="text-2xl font-bold text-red-600">{lowStockCount}</p>
-              </div>
-              <AlertTriangle className="w-8 h-8 text-red-500" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">Total Quantity</p>
-                <p className="text-2xl font-bold text-slate-900">{totalValue.toFixed(0)}</p>
-              </div>
-              <TrendingUp className="w-8 h-8 text-green-500" />
+              <Package className="w-8 h-8 text-slate-500" />
             </div>
           </CardContent>
         </Card>
