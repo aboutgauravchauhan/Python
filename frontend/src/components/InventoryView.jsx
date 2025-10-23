@@ -364,8 +364,9 @@ const InventoryView = () => {
                       <TableHead>Warehouse</TableHead>
                       <TableHead className="text-right">Current Stock</TableHead>
                       <TableHead className="text-right">Available</TableHead>
-                      <TableHead className="text-right">Safety Stock</TableHead>
-                      <TableHead>Stock Level</TableHead>
+                      <TableHead className="text-right">Daily Demand</TableHead>
+                      <TableHead className="text-right">Safety Stock (1d)</TableHead>
+                      <TableHead className="text-right">Days of Stock</TableHead>
                       <TableHead>Status</TableHead>
                     </TableRow>
                   </TableHeader>
