@@ -238,6 +238,22 @@ const ProductionExecutionView = () => {
             <CardContent>
               <div className="space-y-4">
                 <div>
+                  <Label htmlFor="warehouse">Warehouse *</Label>
+                  <Select 
+                    value={completionData.warehouse_id} 
+                    onValueChange={(val) => setCompletionData({ ...completionData, warehouse_id: val })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select warehouse" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {warehouses.map(w => (
+                        <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
                   <label className="text-sm font-medium mb-2 block">Good Quantity (Added to Inventory)</label>
                   <Input
                     type="number"
@@ -257,7 +273,7 @@ const ProductionExecutionView = () => {
                 </div>
                 <div className="bg-green-50 border border-green-200 rounded p-3">
                   <p className="text-sm font-medium text-green-900">
-                    ✓ {completionData.good_qty} units will be added to Plant Warehouse inventory
+                    ✓ {completionData.good_qty} units will be added to inventory
                   </p>
                 </div>
                 <div className="flex gap-2">
