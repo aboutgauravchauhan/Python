@@ -268,34 +268,36 @@ const GrnView = () => {
           <CardDescription>Complete history of goods receipts</CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>GRN Number</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Vendor</TableHead>
-                <TableHead>Item</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Warehouse</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Remarks</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {grns.map((grn) => (
-                <TableRow key={grn.id}>
-                  <TableCell className="font-medium">{grn.grn_number}</TableCell>
-                  <TableCell>{grn.received_date}</TableCell>
-                  <TableCell>{getVendorName(grn.vendor_id)}</TableCell>
-                  <TableCell>{getItemInfo(grn.item_id)}</TableCell>
-                  <TableCell>{grn.qty}</TableCell>
-                  <TableCell>{getWarehouseName(grn.warehouse_id)}</TableCell>
-                  <TableCell>{getStatusBadge(grn.qa_status)}</TableCell>
-                  <TableCell className="text-sm text-gray-600">{grn.qa_remarks || '-'}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <div className="relative w-full overflow-auto">
+            <table className="w-full caption-bottom text-sm">
+              <thead className="[&_tr]:border-b">
+                <tr className="border-b transition-colors hover:bg-muted/50">
+                  <th className="h-10 px-2 text-left align-middle font-medium">GRN Number</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Date</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Vendor</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Item</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Quantity</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Warehouse</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Status</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Remarks</th>
+                </tr>
+              </thead>
+              <tbody className="[&_tr:last-child]:border-0">
+                {grns.map((grn) => (
+                  <tr key={grn.id} className="border-b transition-colors hover:bg-muted/50">
+                    <td className="p-2 align-middle font-medium">{grn.grn_number}</td>
+                    <td className="p-2 align-middle">{grn.received_date}</td>
+                    <td className="p-2 align-middle">{getVendorName(grn.vendor_id)}</td>
+                    <td className="p-2 align-middle">{getItemInfo(grn.item_id)}</td>
+                    <td className="p-2 align-middle">{grn.qty}</td>
+                    <td className="p-2 align-middle">{getWarehouseName(grn.warehouse_id)}</td>
+                    <td className="p-2 align-middle">{getStatusBadge(grn.qa_status)}</td>
+                    <td className="p-2 align-middle text-sm text-gray-600">{grn.qa_remarks || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </CardContent>
       </Card>
 
