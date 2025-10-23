@@ -52,8 +52,15 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
   };
 
   const handleAddSchedule = () => {
-    if (!newSchedule.customer_id || !newSchedule.item_id || !newSchedule.month_year || newSchedule.qty <= 0) {
+    if (!newSchedule.customer_id || !newSchedule.item_id || !newSchedule.start_date || 
+        !newSchedule.end_date || newSchedule.qty <= 0) {
       toast.error('Please fill all fields');
+      return;
+    }
+
+    // Validate date range
+    if (new Date(newSchedule.end_date) < new Date(newSchedule.start_date)) {
+      toast.error('End date must be after start date');
       return;
     }
 
@@ -66,7 +73,8 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
     setNewSchedule({
       customer_id: '',
       item_id: '',
-      month_year: '',
+      start_date: '',
+      end_date: '',
       qty: 0
     });
   };
