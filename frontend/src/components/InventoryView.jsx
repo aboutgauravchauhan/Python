@@ -101,20 +101,40 @@ const InventoryView = () => {
   const getWarehouseName = (id) => warehouses.find(w => w.id === id)?.name || id;
 
   const getStockStatus = (inv) => {
-    const safetyStock = inv.safety_stock || 0;
-    const reorderPoint = inv.reorder_point || safetyStock * 1.5;
+    return inv.status || 'NO_DEMAND';
+  };
+
+  const getStockStatusBadge = (inv) => {
+    const status = inv.status || 'NO_DEMAND';
+    const daysOfStock = inv.days_of_stock || 0;
     
-    if (inv.qty <= safetyStock) return 'low';
-    if (inv.qty <= reorderPoint) return 'ok';
-    return 'overstocked';
+    switch (status) {
+      case 'CRITICAL_LOW':
+        return <Badge className="bg-red-600 text-white">Critical Low ({daysOfStock}d)</Badge>;
+      case 'LOW':
+        return <Badge className="bg-yellow-500 text-white">Low ({daysOfStock}d)</Badge>;
+      case 'OK':
+        return <Badge className="bg-green-500 text-white">OK ({daysOfStock}d)</Badge>;
+      case 'OVERSTOCK':
+        return <Badge className="bg-blue-500 text-white">Overstock ({daysOfStock}d)</Badge>;
+      case 'EXCESS':
+        return <Badge className="bg-purple-500 text-white">Excess ({daysOfStock}d)</Badge>;
+      case 'NO_DEMAND':
+        return <Badge className="bg-gray-400 text-white">No Demand</Badge>;
+      default:
+        return <Badge className="bg-gray-400 text-white">{status}</Badge>;
+    }
   };
 
   const getStockStatusColor = (status) => {
     switch (status) {
-      case 'low': return 'bg-red-100 text-red-800';
-      case 'ok': return 'bg-green-100 text-green-800';
-      case 'overstocked': return 'bg-orange-100 text-orange-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'CRITICAL_LOW': return 'bg-red-600 text-white';
+      case 'LOW': return 'bg-yellow-500 text-white';
+      case 'OK': return 'bg-green-500 text-white';
+      case 'OVERSTOCK': return 'bg-blue-500 text-white';
+      case 'EXCESS': return 'bg-purple-500 text-white';
+      case 'NO_DEMAND': return 'bg-gray-400 text-white';
+      default: return 'bg-gray-400 text-white';
     }
   };
 
