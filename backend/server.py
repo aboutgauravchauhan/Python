@@ -133,7 +133,9 @@ class CustomerMonthlySchedule(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     customer_id: str
     item_id: str
-    month_year: str  # YYYY-MM
+    month_year: Optional[str] = None  # YYYY-MM (backward compatibility)
+    start_date: Optional[str] = None  # YYYY-MM-DD
+    end_date: Optional[str] = None  # YYYY-MM-DD
     qty: int
     created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
