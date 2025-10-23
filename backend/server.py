@@ -866,30 +866,28 @@ class ScheduleUpload(BaseModel):
 
 @api_router.post("/schedule/upload")
 async def upload_schedule(schedules: List[ScheduleUpload]):
-    """Upload monthly schedules and auto-split to daily demand"""
+    """Upload schedules with date range and auto-split to daily demand"""
     result = {"uploaded": 0, "daily_created": 0}
     
     for schedule in schedules:
-        # Save monthly schedule
-        monthly_doc = {
+        # Use start_date and end_date for date range
+        start_date = schedule.start_date
+        end_date = schedule.end_date
+        
+        # Save schedule with date range
+        schedule_doc = {
             "id": str(uuid.uuid4()),
             "customer_id": schedule.customer_id,
             "item_id": schedule.item_id,
-            "month_year": schedule.month_year,
+            "start_date": start_date,
+            "end_date": end_date,
             "qty": schedule.qty,
             "created_ts": datetime.now(timezone.utc).isoformat()
         }
-        await db.customer_monthly_schedule.insert_one(monthly_doc)
+        await db.customer_monthly_schedule.insert_one(schedule_doc)
         result["uploaded"] += 1
         
-        # Auto-split to daily demand
-        year, month = map(int, schedule.month_year.split('-'))
-        
-        # Get customer calendar for this month
-        start_date = f"{schedule.month_year}-01"
-        days_in_month = calendar.monthrange(year, month)[1]
-        end_date = f"{schedule.month_year}-{days_in_month:02d}"
-        
+        # Get customer calendar for the date range
         cal_records = await db.customer_calendar.find({
             "customer_id": schedule.customer_id,
             "date": {"$gte": start_date, "$lte": end_date},
@@ -898,19 +896,22 @@ async def upload_schedule(schedules: List[ScheduleUpload]):
         
         working_days = [rec['date'] for rec in cal_records]
         
-        # If no calendar, use all days
+        # If no calendar, generate working days (skip weekends)
         if not working_days:
             working_days = []
-            for day in range(1, days_in_month + 1):
-                date_obj = datetime(year, month, day)
-                # Skip weekends
-                if date_obj.weekday() < 5:
-                    working_days.append(date_obj.strftime('%Y-%m-%d'))
+            current_date = datetime.strptime(start_date, '%Y-%m-%d')
+            end_date_obj = datetime.strptime(end_date, '%Y-%m-%d')
+            
+            while current_date <= end_date_obj:
+                # Skip weekends (Saturday=5, Sunday=6)
+                if current_date.weekday() < 5:
+                    working_days.append(current_date.strftime('%Y-%m-%d'))
+                current_date += timedelta(days=1)
         
         if working_days:
             daily_qty = schedule.qty / len(working_days)
             
-            # Delete existing daily demand for this customer-item-month
+            # Delete existing daily demand for this customer-item-date range
             await db.daily_demand.delete_many({
                 "customer_id": schedule.customer_id,
                 "item_id": schedule.item_id,
