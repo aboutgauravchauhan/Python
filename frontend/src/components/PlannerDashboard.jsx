@@ -322,7 +322,7 @@ const PlannerDashboard = () => {
               </TabsContent>
 
               <TabsContent value="production" data-testid="tab-content-production">
-                <ProductionView />
+                <ProductionExecutionView />
               </TabsContent>
 
               <TabsContent value="dispatch" data-testid="tab-content-dispatch">
