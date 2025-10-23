@@ -332,9 +332,12 @@ const InventoryView = () => {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All status</SelectItem>
-                    <SelectItem value="low">Low Stock</SelectItem>
-                    <SelectItem value="ok">OK</SelectItem>
-                    <SelectItem value="overstocked">Overstocked</SelectItem>
+                    <SelectItem value="CRITICAL_LOW">Critical Low</SelectItem>
+                    <SelectItem value="LOW">Low</SelectItem>
+                    <SelectItem value="OK">OK</SelectItem>
+                    <SelectItem value="OVERSTOCK">Overstock</SelectItem>
+                    <SelectItem value="EXCESS">Excess</SelectItem>
+                    <SelectItem value="NO_DEMAND">No Demand</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
