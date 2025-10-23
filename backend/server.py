@@ -194,6 +194,45 @@ class Inventory(BaseModel):
     reorder_point: Optional[float] = 0
     last_txn_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+class GRN(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    grn_number: str
+    vendor_id: str
+    item_id: str
+    po_id: Optional[str] = None
+    qty: float
+    warehouse_id: str
+    qa_status: str  # PENDING/APPROVED/REJECTED
+    qa_remarks: Optional[str] = None
+    received_date: str  # YYYY-MM-DD
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class InventoryTransaction(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    warehouse_id: str
+    item_id: str
+    txn_type: str  # GRN/PRODUCTION/DISPATCH/ADJUSTMENT
+    txn_ref_id: str  # Reference to GRN/WO/Invoice ID
+    qty: float  # Positive for credit, negative for debit
+    balance_qty: float  # Remaining qty for FIFO tracking
+    txn_date: str  # YYYY-MM-DD
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Dispatch(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    invoice_number: str
+    customer_id: str
+    item_id: str
+    dispatch_date: str  # YYYY-MM-DD
+    qty: float
+    bom_consumed: Optional[Dict] = {}  # {item_id: qty_consumed}
+    status: str  # DRAFT/DISPATCHED
+    warehouse_id: str
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 # ============ MASTER DATA CRUD APIs ============
 
 @api_router.get("/")
