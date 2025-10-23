@@ -70,7 +70,7 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
       temp_id: Date.now()
     };
 
-    setSchedules([...schedules, scheduleToAdd]);
+    setSchedulesToUpload([...schedulesToUpload, scheduleToAdd]);
     setNewSchedule({
       customer_id: '',
       item_id: '',
