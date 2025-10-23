@@ -118,13 +118,13 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
     <div className="space-y-6">
       <Card data-testid="schedule-entry-card">
         <CardHeader>
-          <CardTitle>Add Monthly Schedule</CardTitle>
-          <CardDescription>Enter customer demand for a specific month</CardDescription>
+          <CardTitle>Add Schedule with Date Range</CardTitle>
+          <CardDescription>Enter customer demand for a specific date range (time series)</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
             <div>
-              <label className="text-sm font-medium mb-2 block">Customer</label>
+              <label className="text-sm font-medium mb-2 block">Customer *</label>
               <Select
                 data-testid="select-customer"
                 value={newSchedule.customer_id}
@@ -142,7 +142,7 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-2 block">Item (FG)</label>
+              <label className="text-sm font-medium mb-2 block">Item (FG) *</label>
               <Select
                 data-testid="select-item"
                 value={newSchedule.item_id}
@@ -160,17 +160,27 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-2 block">Month (YYYY-MM)</label>
+              <label className="text-sm font-medium mb-2 block">Start Date *</label>
               <Input
-                data-testid="input-month"
-                type="month"
-                value={newSchedule.month_year}
-                onChange={(e) => setNewSchedule({ ...newSchedule, month_year: e.target.value })}
+                data-testid="input-start-date"
+                type="date"
+                value={newSchedule.start_date}
+                onChange={(e) => setNewSchedule({ ...newSchedule, start_date: e.target.value })}
               />
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-2 block">Quantity</label>
+              <label className="text-sm font-medium mb-2 block">End Date *</label>
+              <Input
+                data-testid="input-end-date"
+                type="date"
+                value={newSchedule.end_date}
+                onChange={(e) => setNewSchedule({ ...newSchedule, end_date: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-2 block">Total Quantity *</label>
               <Input
                 data-testid="input-qty"
                 type="number"
