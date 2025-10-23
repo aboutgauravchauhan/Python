@@ -251,17 +251,18 @@ const PlannerDashboard = () => {
           </CardHeader>
           <CardContent>
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-10 mb-6">
-                <TabsTrigger data-testid="tab-overview" value="overview">Overview</TabsTrigger>
-                <TabsTrigger data-testid="tab-schedule" value="schedule">Schedule</TabsTrigger>
-                <TabsTrigger data-testid="tab-demand" value="demand">Demand</TabsTrigger>
-                <TabsTrigger data-testid="tab-mrp" value="mrp">MRP</TabsTrigger>
-                <TabsTrigger data-testid="tab-procurement" value="procurement">Procurement</TabsTrigger>
-                <TabsTrigger data-testid="tab-grn" value="grn">GRN</TabsTrigger>
-                <TabsTrigger data-testid="tab-production" value="production">Production</TabsTrigger>
-                <TabsTrigger data-testid="tab-dispatch" value="dispatch">Dispatch</TabsTrigger>
-                <TabsTrigger data-testid="tab-inventory" value="inventory">Inventory</TabsTrigger>
-                <TabsTrigger data-testid="tab-masters" value="masters">Masters</TabsTrigger>
+              <TabsList className="grid w-full grid-cols-11 mb-6 gap-1">
+                <TabsTrigger data-testid="tab-overview" value="overview" className="text-xs">Overview</TabsTrigger>
+                <TabsTrigger data-testid="tab-schedule" value="schedule" className="text-xs">Schedule</TabsTrigger>
+                <TabsTrigger data-testid="tab-demand" value="demand" className="text-xs">Demand</TabsTrigger>
+                <TabsTrigger data-testid="tab-mrp" value="mrp" className="text-xs">MRP</TabsTrigger>
+                <TabsTrigger data-testid="tab-procurement" value="procurement" className="text-xs">Procurement</TabsTrigger>
+                <TabsTrigger data-testid="tab-shipment" value="shipment" className="text-xs">Shipment</TabsTrigger>
+                <TabsTrigger data-testid="tab-grn" value="grn" className="text-xs">GRN</TabsTrigger>
+                <TabsTrigger data-testid="tab-production" value="production" className="text-xs">Production</TabsTrigger>
+                <TabsTrigger data-testid="tab-dispatch" value="dispatch" className="text-xs">Dispatch</TabsTrigger>
+                <TabsTrigger data-testid="tab-inventory" value="inventory" className="text-xs">Inventory</TabsTrigger>
+                <TabsTrigger data-testid="tab-masters" value="masters" className="text-xs">Masters</TabsTrigger>
               </TabsList>
 
               <TabsContent value="overview" data-testid="tab-content-overview">
