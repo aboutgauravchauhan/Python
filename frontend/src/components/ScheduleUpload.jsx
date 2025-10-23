@@ -46,7 +46,7 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
   const fetchSchedules = async () => {
     try {
       const response = await axios.get(`${API}/schedule/monthly`);
-      setSchedules(response.data);
+      setUploadedSchedules(response.data);
     } catch (error) {
       console.error('Error fetching schedules:', error);
     }
