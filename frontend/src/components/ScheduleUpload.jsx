@@ -260,7 +260,7 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {schedules.map((schedule) => (
+                {schedulesToUpload.map((schedule) => (
                   <TableRow key={schedule.temp_id || schedule.id}>
                     <TableCell>{getCustomerName(schedule.customer_id)}</TableCell>
                     <TableCell>{getItemDesc(schedule.item_id)}</TableCell>
