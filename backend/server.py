@@ -554,7 +554,7 @@ async def create_dispatch(dispatch: Dispatch):
     """Create dispatch/invoice with FIFO inventory consumption"""
     
     # Get BOM for the item
-    bom_items = await db.bom.find({"parent_item_id": dispatch.item_id}, {"_id": 0}).to_list(1000)
+    bom_items = await db.boms.find({"parent_item_id": dispatch.item_id}, {"_id": 0}).to_list(1000)
     
     bom_consumed = {}
     
