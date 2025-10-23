@@ -468,6 +468,109 @@ async def create_warehouse(warehouse: Warehouse):
     await db.warehouses.insert_one(doc)
     return warehouse
 
+# ============ VENDOR SHIPMENT TRACKING APIs ============
+
+@api_router.post("/vendor-shipment/create", response_model=VendorShipment)
+async def create_vendor_shipment(shipment: VendorShipment):
+    """Create a new vendor shipment entry"""
+    doc = shipment.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.vendor_shipments.insert_one(doc)
+    return shipment
+
+@api_router.get("/vendor-shipment", response_model=List[VendorShipment])
+async def get_vendor_shipments():
+    """Get all vendor shipment records"""
+    shipments = await db.vendor_shipments.find({}, {"_id": 0}).to_list(1000)
+    for s in shipments:
+        if isinstance(s.get('created_ts'), str):
+            s['created_ts'] = datetime.fromisoformat(s['created_ts'])
+    return shipments
+
+@api_router.post("/vendor-shipment/{shipment_id}/mark-ready")
+async def mark_shipment_ready(shipment_id: str, ready_date: str):
+    """Mark shipment as ready for pickup"""
+    shipment = await db.vendor_shipments.find_one({"id": shipment_id}, {"_id": 0})
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    
+    await db.vendor_shipments.update_one(
+        {"id": shipment_id},
+        {"$set": {
+            "shipment_status": "READY_FOR_PICKUP",
+            "ready_date": ready_date
+        }}
+    )
+    
+    return {"message": "Shipment marked as ready for pickup", "ready_date": ready_date}
+
+@api_router.post("/vendor-shipment/{shipment_id}/mark-in-transit")
+async def mark_shipment_in_transit(shipment_id: str, pickup_date: str):
+    """Mark shipment as in transit"""
+    shipment = await db.vendor_shipments.find_one({"id": shipment_id}, {"_id": 0})
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    
+    if shipment['shipment_status'] != 'READY_FOR_PICKUP':
+        raise HTTPException(status_code=400, detail="Shipment must be ready for pickup first")
+    
+    await db.vendor_shipments.update_one(
+        {"id": shipment_id},
+        {"$set": {
+            "shipment_status": "IN_TRANSIT",
+            "pickup_date": pickup_date
+        }}
+    )
+    
+    return {"message": "Shipment marked as in transit", "pickup_date": pickup_date}
+
+@api_router.post("/vendor-shipment/{shipment_id}/mark-received")
+async def mark_shipment_received(shipment_id: str, received_date: str, create_grn: bool = True):
+    """Mark shipment as received and optionally create GRN"""
+    shipment = await db.vendor_shipments.find_one({"id": shipment_id}, {"_id": 0})
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+    
+    if shipment['shipment_status'] != 'IN_TRANSIT':
+        raise HTTPException(status_code=400, detail="Shipment must be in transit first")
+    
+    grn_id = None
+    
+    if create_grn:
+        # Auto-create GRN when shipment is received
+        grn_number = f"GRN-{shipment['shipment_number']}"
+        grn = {
+            "id": str(uuid.uuid4()),
+            "grn_number": grn_number,
+            "vendor_id": shipment['vendor_id'],
+            "item_id": shipment['item_id'],
+            "po_id": shipment['po_id'],
+            "qty": shipment['qty'],
+            "warehouse_id": shipment['warehouse_id'],
+            "qa_status": "PENDING",
+            "qa_remarks": None,
+            "received_date": received_date,
+            "created_ts": datetime.now(timezone.utc).isoformat()
+        }
+        await db.grn.insert_one(grn)
+        grn_id = grn['id']
+    
+    await db.vendor_shipments.update_one(
+        {"id": shipment_id},
+        {"$set": {
+            "shipment_status": "RECEIVED",
+            "received_date": received_date,
+            "grn_id": grn_id
+        }}
+    )
+    
+    return {
+        "message": "Shipment marked as received",
+        "received_date": received_date,
+        "grn_created": create_grn,
+        "grn_id": grn_id
+    }
+
 # ============ GRN (Goods Receipt Note) APIs ============
 
 @api_router.post("/grn/create", response_model=GRN)
