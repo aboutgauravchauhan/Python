@@ -66,7 +66,8 @@ const ProductionExecutionView = () => {
     setCompletingWO(wo);
     setCompletionData({
       good_qty: wo.plan_qty,
-      scrap_qty: 0
+      scrap_qty: 0,
+      warehouse_id: warehouses.length > 0 ? warehouses[0].id : ''
     });
   };
 
@@ -75,6 +76,11 @@ const ProductionExecutionView = () => {
 
     if (completionData.good_qty <= 0) {
       toast.error('Good quantity must be greater than 0');
+      return;
+    }
+
+    if (!completionData.warehouse_id) {
+      toast.error('Please select a warehouse');
       return;
     }
 
