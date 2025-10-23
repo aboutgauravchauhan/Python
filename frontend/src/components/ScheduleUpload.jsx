@@ -18,7 +18,8 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
   const [newSchedule, setNewSchedule] = useState({
     customer_id: '',
     item_id: '',
-    month_year: '',
+    start_date: '',
+    end_date: '',
     qty: 0
   });
   const [loading, setLoading] = useState(false);
