@@ -317,14 +317,10 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus:
-    - "GRN Create API"
-    - "GRN QA Approve API with FIFO"
-    - "Production Complete API with Inventory Update"
-    - "Dispatch Create API with FIFO Consumption"
+  current_focus: []
   stuck_tasks: []
-  test_all: false
-  test_priority: "high_first"
+  test_all: true
+  test_priority: "completed"
 
 agent_communication:
   - agent: "main"
