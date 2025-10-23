@@ -284,6 +284,63 @@ const ScheduleUpload = ({ onUploadSuccess }) => {
           </CardContent>
         </Card>
       )}
+
+      {/* Uploaded Schedules */}
+      {uploadedSchedules.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Uploaded Schedules</CardTitle>
+                <CardDescription>{uploadedSchedules.length} schedule(s) in database</CardDescription>
+              </div>
+              <Button
+                onClick={handleClearAll}
+                disabled={loading}
+                variant="destructive"
+                size="sm"
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                Clear All
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Item</TableHead>
+                  <TableHead>Start Date</TableHead>
+                  <TableHead>End Date</TableHead>
+                  <TableHead>Quantity</TableHead>
+                  <TableHead>Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {uploadedSchedules.map((schedule) => (
+                  <TableRow key={schedule.id}>
+                    <TableCell>{getCustomerName(schedule.customer_id)}</TableCell>
+                    <TableCell>{getItemDesc(schedule.item_id)}</TableCell>
+                    <TableCell>{schedule.start_date || schedule.month_year || '-'}</TableCell>
+                    <TableCell>{schedule.end_date || '-'}</TableCell>
+                    <TableCell>{schedule.qty}</TableCell>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteSchedule(schedule.id)}
+                      >
+                        <Trash2 className="w-4 h-4 text-red-500" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };
