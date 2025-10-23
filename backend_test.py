@@ -389,13 +389,12 @@ class MiniERPTester:
             print(f"   Inventory before rejection: {qty_before}")
         
         # Reject GRN QA
-        rejection_data = {"remarks": "Quality rejected - defective material"}
         success, rejection_result = self.run_test(
             "Reject GRN QA", 
             "POST", 
             f"grn/{grn_id}/qa-reject", 
             200, 
-            rejection_data
+            params={"remarks": "Quality rejected - defective material"}
         )
         
         if success and rejection_result:
