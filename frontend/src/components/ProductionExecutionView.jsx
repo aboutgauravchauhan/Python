@@ -16,10 +16,12 @@ const ProductionExecutionView = () => {
   const [wos, setWos] = useState([]);
   const [items, setItems] = useState([]);
   const [machines, setMachines] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
   const [completingWO, setCompletingWO] = useState(null);
   const [completionData, setCompletionData] = useState({
     good_qty: 0,
-    scrap_qty: 0
+    scrap_qty: 0,
+    warehouse_id: ''
   });
 
   useEffect(() => {
@@ -28,14 +30,16 @@ const ProductionExecutionView = () => {
 
   const fetchData = async () => {
     try {
-      const [woRes, itemRes, machRes] = await Promise.all([
+      const [woRes, itemRes, machRes, whRes] = await Promise.all([
         axios.get(`${API}/production/orders`),
         axios.get(`${API}/items`),
-        axios.get(`${API}/machines`)
+        axios.get(`${API}/machines`),
+        axios.get(`${API}/warehouses`)
       ]);
       setWos(woRes.data.filter(w => w.status !== 'COMPLETED'));
       setItems(itemRes.data);
       setMachines(machRes.data);
+      setWarehouses(whRes.data);
     } catch (error) {
       console.error('Error fetching data:', error);
     }
