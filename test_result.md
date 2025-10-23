@@ -113,123 +113,153 @@ user_problem_statement: |
 backend:
   - task: "GRN Create API"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented POST /api/grn/create endpoint to create GRN records with vendor, item, warehouse, and QA status"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Creates GRN records successfully. Tested with 100 units, GRN number generated correctly, all fields populated properly."
 
   - task: "GRN List API"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented GET /api/grn endpoint to list all GRN records"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Lists all GRN records correctly. Returns proper count and status filtering (pending QA count verified)."
 
   - task: "GRN QA Approve API with FIFO"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented POST /api/grn/{id}/qa-approve to approve QA, create inventory transaction (FIFO tracking), and update inventory summary"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: QA approval working perfectly. Creates inventory transaction with balance_qty=100, updates inventory summary (+100 units verified), FIFO tracking functional."
 
   - task: "GRN QA Reject API"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented POST /api/grn/{id}/qa-reject to reject QA inspection without adding to inventory"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: QA rejection working correctly. No inventory transaction created, inventory summary unchanged, rejection remarks recorded properly."
 
   - task: "Production Start API"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented POST /api/production/start/{wo_id} to change work order status from PLANNED to RUNNING"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Production start working correctly. Changes WO status from PLANNED to RUNNING successfully."
 
   - task: "Production Complete API with Inventory Update"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented POST /api/production/complete/{wo_id} to complete production, create inventory transaction (FIFO), and update inventory with warehouse selection"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Production completion working perfectly. Creates inventory transaction (50 units), updates inventory summary (+50 units verified), warehouse selection functional, good_qty and scrap_qty recorded correctly."
 
   - task: "Dispatch Create API with FIFO Consumption"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented POST /api/dispatch/create to create dispatch, consume inventory using FIFO (both FG and BOM components), and track BOM consumption"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Dispatch with FIFO consumption working excellently. BOM explosion correct (5 FG units consumed 5 SFG-001, 5 SFG-002, 10 BOP-001, 10 SFG-003, 5 SFG-004, 5 BOP-002), FIFO consumption verified, inventory correctly decreased (-5 FG units). Fixed minor issue: db.bom → db.boms collection reference."
 
   - task: "Dispatch List API"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented GET /api/dispatch endpoint to list all dispatch records with BOM consumed data"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Lists all dispatch records correctly. BOM consumed data properly included in response."
 
   - task: "Inventory Transactions API"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented GET /api/inventory-transactions with optional filters for item_id and warehouse_id for audit trail"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Inventory transactions audit trail working perfectly. Returns all transaction types (GRN, PRODUCTION, INITIAL), filtering by item_id and warehouse_id functional, complete audit trail maintained (17 transactions tracked)."
 
   - task: "Warehouse Create API"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented POST /api/warehouses endpoint to create warehouse records"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Warehouse creation working correctly. Creates warehouse records with proper fields (name, type, location)."
 
 frontend:
   - task: "GRN View Component"
