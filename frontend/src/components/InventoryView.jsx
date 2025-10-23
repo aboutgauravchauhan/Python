@@ -372,8 +372,6 @@ const InventoryView = () => {
                   </TableHeader>
                   <TableBody>
                     {filteredInventory.map((inv) => {
-                      const status = getStockStatus(inv);
-                      const stockLevel = getStockLevel(inv);
                       const availableStock = inv.qty - (inv.allocated || 0);
                       
                       return (
@@ -389,20 +387,17 @@ const InventoryView = () => {
                               {availableStock}
                             </span>
                           </TableCell>
-                          <TableCell className="text-right">{inv.safety_stock || 0}</TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Progress value={stockLevel} className="w-20 h-2" />
-                              <span className="text-xs text-slate-500">{stockLevel.toFixed(0)}%</span>
-                            </div>
+                          <TableCell className="text-right">
+                            {inv.daily_demand ? inv.daily_demand.toFixed(2) : '0'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {inv.safety_stock ? inv.safety_stock.toFixed(2) : '0'}
+                          </TableCell>
+                          <TableCell className="text-right font-semibold">
+                            {inv.days_of_stock ? inv.days_of_stock.toFixed(1) : '0'}
                           </TableCell>
                           <TableCell>
-                            <Badge className={getStockStatusColor(status)}>
-                              {status === 'low' && <AlertTriangle className="w-3 h-3 mr-1" />}
-                              {status === 'ok' && <TrendingUp className="w-3 h-3 mr-1" />}
-                              {status === 'overstocked' && <TrendingDown className="w-3 h-3 mr-1" />}
-                              {status.toUpperCase()}
-                            </Badge>
+                            {getStockStatusBadge(inv)}
                           </TableCell>
                         </TableRow>
                       );
