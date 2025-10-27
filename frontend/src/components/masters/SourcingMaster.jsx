@@ -184,16 +184,31 @@ const SourcingMaster = () => {
       await axios.post(`${API}/item-sourcing`, newSourcing);
       
       const remainingSOB = 100 - totalSOB;
+      
+      // Fetch updated data first
+      await fetchData();
+      
       if (totalSOB === 100) {
         toast.success(`✓ Sourcing rule created! Total SOB% = 100% (Complete)`);
+        // Reset completely when 100% is reached
+        setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
+        setSelectedItem(null);
+        setCurrentItemTotal(0);
       } else {
-        toast.success(`✓ Sourcing rule created! Remaining SOB%: ${remainingSOB.toFixed(1)}%`);
+        toast.success(`✓ Entry added! ${remainingSOB.toFixed(1)}% remaining. Add more vendors to reach 100%`);
+        // Keep the item selected, only reset vendor fields and set remaining SOB%
+        const allowedModes = getAllowedModes(selectedItem?.category);
+        const defaultMode = allowedModes.includes('INHOUSE') ? 'INHOUSE' : 'OUTSOURCE';
+        
+        setNewSourcing({ 
+          ...newSourcing,
+          vendor_id: '', 
+          sob_share_percent: remainingSOB,
+          mode: defaultMode
+        });
+        // Recalculate the current total
+        calculateCurrentTotal(newSourcing.item_id);
       }
-      
-      setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
-      setSelectedItem(null);
-      setCurrentItemTotal(0);
-      fetchData();
     } catch (error) {
       toast.error('Failed to create sourcing rule');
     }
