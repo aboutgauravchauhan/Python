@@ -554,13 +554,13 @@ const SourcingMaster = () => {
 
       {/* Staging List */}
       {stagingList.length > 0 && (
-        <Card className="border-orange-200 bg-orange-50">
+        <Card className="border-orange-300 bg-orange-50">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-orange-800">Staging List ({stagingList.length} entries)</CardTitle>
+                <CardTitle className="text-orange-900">Staging List - Review Before Submitting</CardTitle>
                 <CardDescription className="text-orange-700">
-                  Review entries before submitting. Ensure each item totals 100% SOB.
+                  {stagingList.length} entries ready. Total must = 100% for each item before submission.
                 </CardDescription>
               </div>
               <Button
@@ -573,30 +573,68 @@ const SourcingMaster = () => {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2">
-              {stagingList.map((entry) => {
-                const item = items.find(i => i.id === entry.item_id);
-                const vendor = vendors.find(v => v.id === entry.vendor_id);
-                
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Item</TableHead>
+                  <TableHead>Mode</TableHead>
+                  <TableHead>Vendor</TableHead>
+                  <TableHead>SOB %</TableHead>
+                  <TableHead>Lead Time</TableHead>
+                  <TableHead>Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {stagingList.map((entry) => (
+                  <TableRow key={entry.temp_id} className="bg-white">
+                    <TableCell className="font-medium">
+                      {getItemInfo(entry.item_id)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={entry.mode === 'INHOUSE' ? 'default' : 'outline'}>
+                        {entry.mode}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {entry.mode === 'OUTSOURCE' ? getVendorName(entry.vendor_id) : '-'}
+                    </TableCell>
+                    <TableCell className="font-bold text-orange-700">
+                      {entry.sob_share_percent}%
+                    </TableCell>
+                    <TableCell>{entry.lead_time_days} days</TableCell>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemoveFromStaging(entry.temp_id)}
+                      >
+                        <Trash2 className="w-4 h-4 text-red-500" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            
+            {/* Summary by Item */}
+            <div className="mt-4 p-3 bg-white rounded border border-orange-200">
+              <p className="text-sm font-semibold mb-2">Summary by Item:</p>
+              {Object.entries(
+                stagingList.reduce((acc, entry) => {
+                  if (!acc[entry.item_id]) {
+                    acc[entry.item_id] = { total: 0, count: 0 };
+                  }
+                  acc[entry.item_id].total += entry.sob_share_percent;
+                  acc[entry.item_id].count += 1;
+                  return acc;
+                }, {})
+              ).map(([itemId, data]) => {
+                const item = items.find(i => i.id === itemId);
+                const isComplete = Math.abs(data.total - 100) < 0.01;
                 return (
-                  <div key={entry.temp_id} className="flex items-center justify-between p-3 bg-white rounded border">
-                    <div className="flex-1">
-                      <div className="font-medium text-sm">
-                        [{item?.category}] {item?.part_number} - {item?.description}
-                      </div>
-                      <div className="text-xs text-gray-600 mt-1">
-                        {entry.mode === 'INHOUSE' ? 'METALMAN (Internal)' : vendor?.name} • 
-                        {entry.sob_share_percent}% SOB • {entry.lead_time_days} days
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleRemoveFromStaging(entry.temp_id)}
-                      className="text-red-600 hover:text-red-700"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                  <div key={itemId} className={`text-sm py-1 ${isComplete ? 'text-green-700' : 'text-red-700'}`}>
+                    <span className="font-medium">{item?.description || itemId}</span>: {data.count} entries = {data.total.toFixed(1)}%
+                    {isComplete ? ' ✓' : ` (Need ${(100 - data.total).toFixed(1)}% more)`}
                   </div>
                 );
               })}
