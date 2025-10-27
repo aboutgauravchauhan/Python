@@ -118,7 +118,7 @@ const SourcingMaster = () => {
         ...newSourcing, 
         item_id: itemId, 
         mode: 'OUTSOURCE',
-        vendor_id: '',
+        vendor_id: undefined,
         sob_share_percent: remainingSob > 0 ? remainingSob : 100
       });
     } else {
