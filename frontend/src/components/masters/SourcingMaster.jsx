@@ -100,24 +100,32 @@ const SourcingMaster = () => {
   };
 
   // Handle item selection - validate and set default mode
-  const handleItemChange = (itemId) => {
-    const item = items.find(i => i.id === itemId);
+  const handleApplyItemSelection = () => {
+    if (!tempSelectedItemId) {
+      toast.error('Please select an item first');
+      return;
+    }
+
+    const item = items.find(i => i.id === tempSelectedItemId);
     setSelectedItem(item);
-    calculateCurrentTotal(itemId);
     
-    const allowedModes = getAllowedModes(item?.category);
-    const defaultMode = allowedModes.includes('INHOUSE') ? 'INHOUSE' : 'OUTSOURCE';
+    // Calculate current total SOB for this item
+    calculateCurrentTotal(tempSelectedItemId);
     
-    // Calculate remaining SOB%
-    const itemSourcing = sourcing.filter(s => s.item_id === itemId);
-    const currentTotal = itemSourcing.reduce((sum, s) => sum + s.sob_share_percent, 0);
-    const remainingSob = 100 - currentTotal;
+    // Get remaining SOB
+    const existingSOB = sourcing
+      .filter(s => s.item_id === tempSelectedItemId)
+      .reduce((sum, s) => sum + s.sob_share_percent, 0);
     
-    if (item?.category === 'BOP' || item?.category?.startsWith('RM-')) {
-      // For BOP and RM, force OUTSOURCE mode
+    const remainingSob = 100 - existingSOB;
+    
+    const itemCategory = item?.category;
+    
+    // For BOP and RM, force OUTSOURCE mode
+    if (itemCategory === 'BOP' || itemCategory?.startsWith('RM-')) {
       setNewSourcing({ 
         ...newSourcing, 
-        item_id: itemId, 
+        item_id: tempSelectedItemId, 
         mode: 'OUTSOURCE',
         vendor_id: undefined,
         sob_share_percent: remainingSob > 0 ? remainingSob : 100
@@ -125,14 +133,14 @@ const SourcingMaster = () => {
     } else {
       setNewSourcing({ 
         ...newSourcing, 
-        item_id: itemId,
-        mode: defaultMode,
+        item_id: tempSelectedItemId, 
+        mode: 'OUTSOURCE',
+        vendor_id: undefined,
         sob_share_percent: remainingSob > 0 ? remainingSob : 100
       });
-      if (defaultMode === 'INHOUSE') {
-        handleModeChange(defaultMode);
-      }
     }
+
+    toast.success(`Item "${item.description}" selected`);
   };
 
   // Auto-select METALMAN vendor for INHOUSE mode
