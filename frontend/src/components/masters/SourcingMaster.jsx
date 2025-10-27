@@ -396,6 +396,15 @@ const SourcingMaster = () => {
                   </option>
                 ))}
               </select>
+              {tempSelectedItemId && (
+                <Button
+                  onClick={handleApplyItemSelection}
+                  className="mt-2 w-full bg-blue-600 hover:bg-blue-700"
+                  size="sm"
+                >
+                  Apply Item Selection
+                </Button>
+              )}
               {selectedItem && (
                 <div className={`mt-2 p-3 rounded text-xs border-2 ${
                   isSOBComplete 
