@@ -537,6 +537,59 @@ const SourcingMaster = () => {
         </CardContent>
       </Card>
 
+      {/* Staging List */}
+      {stagingList.length > 0 && (
+        <Card className="border-orange-200 bg-orange-50">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-orange-800">Staging List ({stagingList.length} entries)</CardTitle>
+                <CardDescription className="text-orange-700">
+                  Review entries before submitting. Ensure each item totals 100% SOB.
+                </CardDescription>
+              </div>
+              <Button
+                onClick={handleSubmitAll}
+                disabled={loading}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                {loading ? 'Submitting...' : `Submit All (${stagingList.length})`}
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {stagingList.map((entry) => {
+                const item = items.find(i => i.id === entry.item_id);
+                const vendor = vendors.find(v => v.id === entry.vendor_id);
+                
+                return (
+                  <div key={entry.temp_id} className="flex items-center justify-between p-3 bg-white rounded border">
+                    <div className="flex-1">
+                      <div className="font-medium text-sm">
+                        [{item?.category}] {item?.part_number} - {item?.description}
+                      </div>
+                      <div className="text-xs text-gray-600 mt-1">
+                        {entry.mode === 'INHOUSE' ? 'METALMAN (Internal)' : vendor?.name} • 
+                        {entry.sob_share_percent}% SOB • {entry.lead_time_days} days
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleRemoveFromStaging(entry.temp_id)}
+                      className="text-red-600 hover:text-red-700"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card data-testid="sourcing-list-card">
         <CardHeader>
           <CardTitle>Item-Vendor Sourcing Matrix ({sourcing.length} rules)</CardTitle>
