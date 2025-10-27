@@ -281,8 +281,27 @@ const SourcingMaster = () => {
 
       <Card data-testid="sourcing-create-card">
         <CardHeader>
-          <CardTitle>Add Sourcing Rule - SOB% Distribution</CardTitle>
-          <CardDescription>Distribute 100% SOB across vendors and/or in-house</CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Add Sourcing Rule - SOB% Distribution</CardTitle>
+              <CardDescription>
+                Step 1: Select Item → Step 2: Add vendor entries until 100%
+              </CardDescription>
+            </div>
+            {selectedItem && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
+                  setSelectedItem(null);
+                  setCurrentItemTotal(0);
+                }}
+              >
+                Clear Selection
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
