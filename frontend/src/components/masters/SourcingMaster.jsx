@@ -450,27 +450,25 @@ const SourcingMaster = () => {
             {newSourcing.mode !== 'INHOUSE' && (
               <div>
                 <label className="text-sm font-medium mb-2 block">Vendor</label>
-                <Select
+                <select
                   data-testid="select-sourcing-vendor"
                   value={newSourcing.vendor_id || ""}
-                  onValueChange={(value) => {
+                  onChange={(e) => {
+                    const value = e.target.value;
                     const vendor = vendors.find(v => v.id === value);
                     const suggestedMilkRun = getSuggestedMilkRun(newSourcing.sob_share_percent, vendor?.type);
                     setNewSourcing({ ...newSourcing, vendor_id: value });
                     toast.info(`Suggested milk run for ${vendor?.name}: ${suggestedMilkRun}`);
                   }}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select vendor" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {vendors.filter(v => v.name !== 'METALMAN' && v.code !== 'METALMAN').map(vendor => (
-                      <SelectItem key={vendor.id} value={vendor.id}>
-                        {vendor.name} ({vendor.type})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <option value="">Select vendor</option>
+                  {vendors.filter(v => v.name !== 'METALMAN' && v.code !== 'METALMAN').map(vendor => (
+                    <option key={vendor.id} value={vendor.id}>
+                      {vendor.name} ({vendor.type})
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
 
