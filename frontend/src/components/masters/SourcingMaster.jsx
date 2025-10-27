@@ -294,7 +294,7 @@ const SourcingMaster = () => {
         </div>
       </div>
 
-      <Card data-testid="sourcing-create-card">
+      <Card data-testid="sourcing-create-card" className="relative z-10">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
