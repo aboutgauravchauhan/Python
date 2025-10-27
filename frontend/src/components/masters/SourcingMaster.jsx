@@ -360,7 +360,7 @@ const SourcingMaster = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
+                  setNewSourcing({ item_id: undefined, vendor_id: undefined, mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
                   setSelectedItem(null);
                   setCurrentItemTotal(0);
                 }}
