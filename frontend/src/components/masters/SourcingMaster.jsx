@@ -144,7 +144,7 @@ const SourcingMaster = () => {
         vendor_id: metalmanVendor?.id || vendors[0]?.id || ''
       });
     } else {
-      setNewSourcing({ ...newSourcing, mode, vendor_id: '' });
+      setNewSourcing({ ...newSourcing, mode, vendor_id: undefined });
     }
   };
 
