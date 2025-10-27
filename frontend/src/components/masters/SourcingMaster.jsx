@@ -313,7 +313,13 @@ const SourcingMaster = () => {
 
   const allowedModes = selectedItem ? getAllowedModes(selectedItem.category) : ['OUTSOURCE'];
   const isBOPorRM = selectedItem && (selectedItem.category === 'BOP' || selectedItem.category.startsWith('RM-'));
-  const remainingSOB = 100 - currentItemTotal;
+  
+  // Calculate staging total for current item
+  const stagingTotal = selectedItem ? stagingList
+    .filter(s => s.item_id === selectedItem.id)
+    .reduce((sum, s) => sum + s.sob_share_percent, 0) : 0;
+  
+  const remainingSOB = 100 - currentItemTotal - stagingTotal;
   const isSOBComplete = Math.abs(remainingSOB) < 0.01;
 
   return (
