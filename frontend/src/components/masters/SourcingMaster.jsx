@@ -406,15 +406,38 @@ const SourcingMaster = () => {
             </div>
           </div>
 
-          <Button 
-            data-testid="create-sourcing-btn" 
-            onClick={handleCreate} 
-            className="w-full bg-purple-600 hover:bg-purple-700"
-            disabled={!selectedItem || remainingSOB <= 0}
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            {remainingSOB > 0 ? `Add Sourcing Rule (${remainingSOB.toFixed(1)}% remaining)` : 'SOB% Complete (100%)'}
-          </Button>
+          <div className="flex gap-2">
+            <Button 
+              data-testid="create-sourcing-btn" 
+              onClick={handleCreate} 
+              className="flex-1 bg-purple-600 hover:bg-purple-700"
+              disabled={!selectedItem || isSOBComplete}
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              {remainingSOB > 0 && remainingSOB < 100 
+                ? `Add Entry (${remainingSOB.toFixed(1)}% remaining)` 
+                : remainingSOB === 100 
+                ? 'Add First Entry (100%)' 
+                : 'SOB% Complete'}
+            </Button>
+            
+            {selectedItem && remainingSOB > 0 && remainingSOB < 100 && (
+              <Button
+                onClick={() => {
+                  setNewSourcing({ 
+                    ...newSourcing, 
+                    sob_share_percent: remainingSOB 
+                  });
+                  toast.info(`SOB% set to ${remainingSOB.toFixed(1)}% (completing to 100%)`);
+                }}
+                variant="outline"
+                className="border-green-600 text-green-600 hover:bg-green-50"
+              >
+                <TrendingUp className="w-4 h-4 mr-2" />
+                Complete to 100%
+              </Button>
+            )}
+          </div>
         </CardContent>
       </Card>
 
