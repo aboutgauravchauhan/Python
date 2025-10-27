@@ -376,7 +376,7 @@ const SourcingMaster = () => {
               <label className="text-sm font-medium mb-2 block">Item</label>
               <Select
                 data-testid="select-sourcing-item"
-                value={newSourcing.item_id}
+                value={newSourcing.item_id || ""}
                 onValueChange={handleItemChange}
               >
                 <SelectTrigger>
