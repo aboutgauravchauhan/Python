@@ -505,7 +505,7 @@ const SourcingMaster = () => {
           <div className="flex gap-2">
             <Button 
               data-testid="create-sourcing-btn" 
-              onClick={handleCreate} 
+              onClick={handleAddToStaging} 
               className="flex-1 bg-purple-600 hover:bg-purple-700"
               disabled={!selectedItem || isSOBComplete}
             >
