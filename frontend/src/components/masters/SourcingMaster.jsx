@@ -400,8 +400,13 @@ const SourcingMaster = () => {
                 }`}>
                   <p className="font-semibold text-slate-700">Category: {selectedItem.category}</p>
                   <p className={`font-bold mt-1 text-lg ${isSOBComplete ? 'text-green-700' : 'text-orange-700'}`}>
-                    Total SOB%: {currentItemTotal.toFixed(1)}%
+                    Existing SOB%: {currentItemTotal.toFixed(1)}%
                   </p>
+                  {stagingTotal > 0 && (
+                    <p className="font-semibold text-blue-700">
+                      Staging SOB%: {stagingTotal.toFixed(1)}%
+                    </p>
+                  )}
                   <p className={`font-semibold ${isSOBComplete ? 'text-green-600' : 'text-blue-700'}`}>
                     Remaining: {remainingSOB.toFixed(1)}%
                   </p>
