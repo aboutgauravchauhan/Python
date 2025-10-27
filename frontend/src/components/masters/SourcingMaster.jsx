@@ -324,16 +324,32 @@ const SourcingMaster = () => {
                 </SelectContent>
               </Select>
               {selectedItem && (
-                <div className="mt-2 p-2 bg-slate-100 rounded text-xs">
+                <div className={`mt-2 p-3 rounded text-xs border-2 ${
+                  isSOBComplete 
+                    ? 'bg-green-50 border-green-300' 
+                    : currentItemTotal === 0 
+                    ? 'bg-blue-50 border-blue-300'
+                    : 'bg-orange-50 border-orange-300'
+                }`}>
                   <p className="font-semibold text-slate-700">Category: {selectedItem.category}</p>
-                  <p className={`font-bold mt-1 ${isSOBComplete ? 'text-green-600' : 'text-orange-600'}`}>
-                    Current Total: {currentItemTotal.toFixed(1)}%
+                  <p className={`font-bold mt-1 text-lg ${isSOBComplete ? 'text-green-700' : 'text-orange-700'}`}>
+                    Total SOB%: {currentItemTotal.toFixed(1)}%
                   </p>
-                  <p className={`${isSOBComplete ? 'text-green-600' : 'text-blue-600'}`}>
+                  <p className={`font-semibold ${isSOBComplete ? 'text-green-600' : 'text-blue-700'}`}>
                     Remaining: {remainingSOB.toFixed(1)}%
                   </p>
-                  {isSOBComplete && (
-                    <p className="text-green-600 font-semibold mt-1">✓ 100% Complete</p>
+                  {isSOBComplete ? (
+                    <p className="text-green-700 font-bold mt-2 flex items-center gap-1">
+                      ✓ 100% Complete - Ready for Planning
+                    </p>
+                  ) : currentItemTotal === 0 ? (
+                    <p className="text-blue-700 font-semibold mt-2">
+                      → Add first vendor entry
+                    </p>
+                  ) : (
+                    <p className="text-orange-700 font-semibold mt-2">
+                      → Add more entries to reach 100%
+                    </p>
                   )}
                 </div>
               )}
