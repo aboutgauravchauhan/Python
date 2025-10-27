@@ -31,8 +31,8 @@ const SourcingMaster = () => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [currentItemTotal, setCurrentItemTotal] = useState(0);
   const [newSourcing, setNewSourcing] = useState({
-    item_id: '',
-    vendor_id: '',
+    item_id: undefined,
+    vendor_id: undefined,
     mode: 'OUTSOURCE',
     sob_share_percent: 100,
     lead_time_days: 3
