@@ -205,7 +205,7 @@ const SourcingMaster = () => {
     
     setNewSourcing({ 
       ...newSourcing,
-      vendor_id: '', 
+      vendor_id: undefined, 
       sob_share_percent: remainingSOB,
       mode: defaultMode
     });
