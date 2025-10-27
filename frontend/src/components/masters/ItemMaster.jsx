@@ -172,32 +172,32 @@ const ItemMaster = () => {
         </CardHeader>
         <CardContent>
           <div className="overflow-auto max-h-[500px]">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Part Number</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>UOM</TableHead>
-                  <TableHead>Cycle Time</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <table className="w-full caption-bottom text-sm">
+              <thead className="[&_tr]:border-b">
+                <tr className="border-b transition-colors hover:bg-muted/50">
+                  <th className="h-10 px-2 text-left align-middle font-medium">Part Number</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Description</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Category</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">UOM</th>
+                  <th className="h-10 px-2 text-left align-middle font-medium">Cycle Time</th>
+                </tr>
+              </thead>
+              <tbody className="[&_tr:last-child]:border-0">
                 {items.map((item) => (
-                  <TableRow key={item.id} data-testid={`item-row-${item.id}`}>
-                    <TableCell className="font-medium">{item.part_number}</TableCell>
-                    <TableCell>{item.description}</TableCell>
-                    <TableCell>
+                  <tr key={item.id} data-testid={`item-row-${item.id}`} className="border-b transition-colors hover:bg-muted/50">
+                    <td className="p-2 align-middle font-medium">{item.part_number}</td>
+                    <td className="p-2 align-middle">{item.description}</td>
+                    <td className="p-2 align-middle">
                       <Badge className={getCategoryColor(item.category)} title={getCategoryDescription(item.category)}>
                         {item.category}
                       </Badge>
-                    </TableCell>
-                    <TableCell>{item.uom}</TableCell>
-                    <TableCell>{item.cycle_time_hrs || 0} hrs</TableCell>
-                  </TableRow>
+                    </td>
+                    <td className="p-2 align-middle">{item.uom}</td>
+                    <td className="p-2 align-middle">{item.cycle_time_hrs || 0} hrs</td>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
+              </tbody>
+            </table>
           </div>
         </CardContent>
       </Card>
