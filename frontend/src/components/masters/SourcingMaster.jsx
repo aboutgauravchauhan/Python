@@ -526,9 +526,9 @@ const SourcingMaster = () => {
             >
               <Plus className="w-4 h-4 mr-2" />
               {remainingSOB > 0 && remainingSOB < 100 
-                ? `Add Entry (${remainingSOB.toFixed(1)}% remaining)` 
+                ? `Add to Staging (${remainingSOB.toFixed(1)}% remaining)` 
                 : remainingSOB === 100 
-                ? 'Add First Entry (100%)' 
+                ? 'Add to Staging (100%)' 
                 : 'SOB% Complete'}
             </Button>
             
