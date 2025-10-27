@@ -430,20 +430,16 @@ const SourcingMaster = () => {
 
             <div>
               <label className="text-sm font-medium mb-2 block">Mode</label>
-              <Select
+              <select
                 data-testid="select-sourcing-mode"
                 value={newSourcing.mode}
-                onValueChange={handleModeChange}
+                onChange={(e) => handleModeChange(e.target.value)}
                 disabled={isBOPorRM}
+                className={`flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isBOPorRM ? 'bg-slate-100' : ''}`}
               >
-                <SelectTrigger className={isBOPorRM ? 'bg-slate-100' : ''}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {allowedModes.includes('INHOUSE') && <SelectItem value="INHOUSE">In-house (METALMAN)</SelectItem>}
-                  {allowedModes.includes('OUTSOURCE') && <SelectItem value="OUTSOURCE">Outsource (Vendor)</SelectItem>}
-                </SelectContent>
-              </Select>
+                {allowedModes.includes('INHOUSE') && <option value="INHOUSE">In-house (METALMAN)</option>}
+                {allowedModes.includes('OUTSOURCE') && <option value="OUTSOURCE">Outsource (Vendor)</option>}
+              </select>
               {isBOPorRM && (
                 <p className="text-xs text-orange-600 mt-1">
                   {selectedItem.category === 'BOP' ? 'BOP must be purchased' : 'Raw materials must be purchased'}
