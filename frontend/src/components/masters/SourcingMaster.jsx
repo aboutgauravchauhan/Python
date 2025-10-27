@@ -459,7 +459,7 @@ const SourcingMaster = () => {
                 <label className="text-sm font-medium mb-2 block">Vendor</label>
                 <Select
                   data-testid="select-sourcing-vendor"
-                  value={newSourcing.vendor_id}
+                  value={newSourcing.vendor_id || ""}
                   onValueChange={(value) => {
                     const vendor = vendors.find(v => v.id === value);
                     const suggestedMilkRun = getSuggestedMilkRun(newSourcing.sob_share_percent, vendor?.type);
