@@ -37,6 +37,8 @@ const SourcingMaster = () => {
     sob_share_percent: 100,
     lead_time_days: 3
   });
+  const [stagingList, setStagingList] = useState([]); // List of entries to submit
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     fetchData();
