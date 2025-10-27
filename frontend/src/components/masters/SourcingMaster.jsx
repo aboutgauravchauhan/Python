@@ -371,6 +371,7 @@ const SourcingMaster = () => {
                 onClick={() => {
                   setNewSourcing({ item_id: undefined, vendor_id: undefined, mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
                   setSelectedItem(null);
+                  setTempSelectedItemId(undefined);
                   setCurrentItemTotal(0);
                 }}
               >
