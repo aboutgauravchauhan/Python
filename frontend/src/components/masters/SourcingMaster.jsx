@@ -148,71 +148,115 @@ const SourcingMaster = () => {
     }
   };
 
-  const handleCreate = async () => {
+  const handleAddToStaging = () => {
     if (!newSourcing.item_id) {
-      toast.error('Item is required');
+      toast.error('Please select an item');
       return;
     }
 
-    if (newSourcing.mode !== 'INHOUSE' && !newSourcing.vendor_id) {
-      toast.error('Vendor is required for OUTSOURCE mode');
+    // For OUTSOURCE, vendor is required
+    if (newSourcing.mode === 'OUTSOURCE' && !newSourcing.vendor_id) {
+      toast.error('Please select a vendor for outsource mode');
       return;
     }
 
-    if (newSourcing.sob_share_percent <= 0 || newSourcing.sob_share_percent > 100) {
-      toast.error('SOB% must be between 1 and 100');
-      return;
-    }
-
-    // Check total SOB% for the item
-    const itemSourcing = sourcing.filter(s => s.item_id === newSourcing.item_id);
-    const totalSOB = itemSourcing.reduce((sum, s) => sum + s.sob_share_percent, 0) + newSourcing.sob_share_percent;
-    
-    if (totalSOB > 100) {
-      toast.error(`Total SOB% would be ${totalSOB.toFixed(1)}%. Cannot exceed 100%. Remaining: ${(100 - currentItemTotal).toFixed(1)}%`);
-      return;
-    }
-
-    // Check if INHOUSE already exists for this item
+    // Check if adding INHOUSE when one already exists in staging or existing rules
     if (newSourcing.mode === 'INHOUSE') {
-      const existingInhouse = itemSourcing.find(s => s.mode === 'INHOUSE');
+      const existingInhouse = [...sourcing, ...stagingList].find(
+        s => s.item_id === newSourcing.item_id && s.mode === 'INHOUSE'
+      );
       if (existingInhouse) {
-        toast.error('INHOUSE sourcing already exists for this item. Update the existing one or delete it first.');
+        toast.error('Only one INHOUSE entry allowed per item');
         return;
       }
     }
 
-    try {
-      await axios.post(`${API}/item-sourcing`, newSourcing);
-      
-      const remainingSOB = 100 - totalSOB;
-      
-      // Fetch updated data first
-      await fetchData();
-      
-      if (totalSOB === 100) {
-        toast.success(`✓ Sourcing rule created! Total SOB% = 100% (Complete)`);
-        // Reset completely when 100% is reached
-        setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
-        setSelectedItem(null);
-        setCurrentItemTotal(0);
-      } else {
-        toast.success(`✓ Entry added! ${remainingSOB.toFixed(1)}% remaining. Add more vendors to reach 100%`);
-        // Keep the item selected, only reset vendor fields and set remaining SOB%
-        const allowedModes = getAllowedModes(selectedItem?.category);
-        const defaultMode = allowedModes.includes('INHOUSE') ? 'INHOUSE' : 'OUTSOURCE';
-        
-        setNewSourcing({ 
-          ...newSourcing,
-          vendor_id: '', 
-          sob_share_percent: remainingSOB,
-          mode: defaultMode
-        });
-        // Recalculate the current total
-        calculateCurrentTotal(newSourcing.item_id);
+    // Calculate total including staging list and new entry
+    const stagingTotal = stagingList
+      .filter(s => s.item_id === newSourcing.item_id)
+      .reduce((sum, s) => sum + s.sob_share_percent, 0);
+    
+    const totalSOB = currentItemTotal + stagingTotal + newSourcing.sob_share_percent;
+
+    if (totalSOB > 100) {
+      toast.error(`Cannot exceed 100%. Current: ${(currentItemTotal + stagingTotal).toFixed(1)}%, Adding: ${newSourcing.sob_share_percent}%`);
+      return;
+    }
+
+    // Add to staging list
+    const entryToAdd = {
+      ...newSourcing,
+      temp_id: Date.now()
+    };
+    
+    setStagingList([...stagingList, entryToAdd]);
+    
+    const remainingSOB = 100 - totalSOB;
+    
+    if (totalSOB === 100) {
+      toast.success(`✓ Entry added! Total = 100% (Complete). Ready to submit.`);
+    } else {
+      toast.success(`✓ Entry added to list! ${remainingSOB.toFixed(1)}% remaining`);
+    }
+    
+    // Reset vendor fields and set remaining SOB%
+    const allowedModes = getAllowedModes(selectedItem?.category);
+    const defaultMode = allowedModes.includes('INHOUSE') ? 'INHOUSE' : 'OUTSOURCE';
+    
+    setNewSourcing({ 
+      ...newSourcing,
+      vendor_id: '', 
+      sob_share_percent: remainingSOB,
+      mode: defaultMode
+    });
+  };
+
+  const handleRemoveFromStaging = (temp_id) => {
+    setStagingList(stagingList.filter(s => s.temp_id !== temp_id));
+    toast.info('Entry removed from staging list');
+  };
+
+  const handleSubmitAll = async () => {
+    if (stagingList.length === 0) {
+      toast.error('No entries to submit');
+      return;
+    }
+
+    // Validate 100% for each item
+    const itemGroups = {};
+    stagingList.forEach(entry => {
+      if (!itemGroups[entry.item_id]) {
+        itemGroups[entry.item_id] = 0;
       }
+      itemGroups[entry.item_id] += entry.sob_share_percent;
+    });
+
+    for (const [itemId, total] of Object.entries(itemGroups)) {
+      if (Math.abs(total - 100) > 0.01) {
+        const item = items.find(i => i.id === itemId);
+        toast.error(`Item "${item?.description || itemId}" must have exactly 100% SOB. Current: ${total.toFixed(1)}%`);
+        return;
+      }
+    }
+
+    setLoading(true);
+    try {
+      // Submit all entries
+      for (const entry of stagingList) {
+        const { temp_id, ...dataToSubmit } = entry;
+        await axios.post(`${API}/item-sourcing`, dataToSubmit);
+      }
+      
+      toast.success(`✓ Successfully submitted ${stagingList.length} sourcing entries!`);
+      setStagingList([]);
+      setNewSourcing({ item_id: '', vendor_id: '', mode: 'OUTSOURCE', sob_share_percent: 100, lead_time_days: 3 });
+      setSelectedItem(null);
+      setCurrentItemTotal(0);
+      fetchData();
     } catch (error) {
-      toast.error('Failed to create sourcing rule');
+      toast.error('Failed to submit sourcing rules: ' + (error.response?.data?.detail || error.message));
+    } finally {
+      setLoading(false);
     }
   };
 
