@@ -72,7 +72,7 @@ class ItemVendorSourcing(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     item_id: str
-    vendor_id: str
+    vendor_id: Optional[str] = None  # Optional for INHOUSE mode
     mode: str  # INHOUSE/OUTSOURCE/HYBRID
     sob_share_percent: float
     lead_time_days: int
