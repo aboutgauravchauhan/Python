@@ -374,22 +374,19 @@ const SourcingMaster = () => {
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
             <div>
               <label className="text-sm font-medium mb-2 block">Item</label>
-              <Select
+              <select
                 data-testid="select-sourcing-item"
                 value={newSourcing.item_id || ""}
-                onValueChange={handleItemChange}
+                onChange={(e) => handleItemChange(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select item" />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map(item => (
-                    <SelectItem key={item.id} value={item.id}>
-                      [{item.category}] {item.part_number} - {item.description}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="">Select item</option>
+                {items.map(item => (
+                  <option key={item.id} value={item.id}>
+                    [{item.category}] {item.part_number} - {item.description}
+                  </option>
+                ))}
+              </select>
               {selectedItem && (
                 <div className={`mt-2 p-3 rounded text-xs border-2 ${
                   isSOBComplete 
