@@ -414,9 +414,13 @@ const SourcingMaster = () => {
                     <p className="text-green-700 font-bold mt-2 flex items-center gap-1">
                       ✓ 100% Complete - Ready for Planning
                     </p>
-                  ) : currentItemTotal === 0 ? (
+                  ) : currentItemTotal === 0 && stagingTotal === 0 ? (
                     <p className="text-blue-700 font-semibold mt-2">
                       → Add first vendor entry
+                    </p>
+                  ) : stagingTotal > 0 ? (
+                    <p className="text-blue-700 font-semibold mt-2">
+                      → {stagingList.filter(s => s.item_id === selectedItem.id).length} entries in staging
                     </p>
                   ) : (
                     <p className="text-orange-700 font-semibold mt-2">
