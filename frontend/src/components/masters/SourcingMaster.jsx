@@ -39,6 +39,7 @@ const SourcingMaster = () => {
   });
   const [stagingList, setStagingList] = useState([]); // List of entries to submit
   const [loading, setLoading] = useState(false);
+  const [tempSelectedItemId, setTempSelectedItemId] = useState(undefined); // Temporary selection before Apply
 
   useEffect(() => {
     fetchData();
