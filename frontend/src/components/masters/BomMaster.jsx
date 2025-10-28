@@ -352,6 +352,35 @@ const BomMaster = () => {
         </CardContent>
       </Card>
 
+      {/* Multi-Level BOM Tree View */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <GitBranch className="w-5 h-5 text-purple-600" />
+            <CardTitle>Multi-Level BOM Tree (Hierarchical View)</CardTitle>
+          </div>
+          <CardDescription>
+            Expandable tree showing complete BOM hierarchy: FG → SFG → RM/BOP
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {finishedGoods.map(fg => (
+              <div key={`tree-${fg.id}`} className="border-l-4 border-purple-500 pl-4">
+                <BomTreeNode 
+                  item={fg} 
+                  items={items} 
+                  boms={boms} 
+                  level={0}
+                  expandedItems={expandedItems}
+                  toggleExpand={toggleExpand}
+                />
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ open, bomId: null })}>
         <AlertDialogContent>
