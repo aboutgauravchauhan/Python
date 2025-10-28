@@ -22,6 +22,80 @@ import {
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// Recursive BOM Tree Node Component
+const BomTreeNode = ({ item, items, boms, level, expandedItems, toggleExpand }) => {
+  const children = boms.filter(b => b.parent_item_id === item.id);
+  const isExpanded = expandedItems[`tree-${item.id}`];
+  const hasChildren = children.length > 0;
+
+  const getCategoryColor = (category) => {
+    const colors = {
+      'FG': 'bg-green-100 text-green-800',
+      'SFG': 'bg-blue-100 text-blue-800',
+      'RM': 'bg-orange-100 text-orange-800',
+      'BOP': 'bg-purple-100 text-purple-800',
+      'RM-Sheet': 'bg-orange-100 text-orange-800',
+      'RM-Tube': 'bg-orange-100 text-orange-800',
+      'RM-Bar': 'bg-orange-100 text-orange-800'
+    };
+    return colors[category] || 'bg-gray-100 text-gray-800';
+  };
+
+  return (
+    <div className="space-y-2">
+      <div 
+        className={`flex items-center gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer ${level > 0 ? 'ml-6' : ''}`}
+        onClick={() => hasChildren && toggleExpand(`tree-${item.id}`)}
+      >
+        {hasChildren ? (
+          isExpanded ? <ChevronDown className="w-4 h-4 text-slate-600" /> : <ChevronRight className="w-4 h-4 text-slate-600" />
+        ) : (
+          <div className="w-4 h-4" />
+        )}
+        
+        <Badge className={getCategoryColor(item.category)}>
+          {item.category}
+        </Badge>
+        
+        <span className="font-medium text-sm">{item.part_number}</span>
+        <span className="text-sm text-slate-600">{item.description}</span>
+        
+        {hasChildren && (
+          <Badge variant="outline" className="ml-auto">
+            {children.length} component{children.length !== 1 ? 's' : ''}
+          </Badge>
+        )}
+      </div>
+
+      {isExpanded && hasChildren && (
+        <div className="border-l-2 border-slate-200 ml-2 pl-2 space-y-1">
+          {children.map(bomEntry => {
+            const childItem = items.find(i => i.id === bomEntry.child_item_id);
+            if (!childItem) return null;
+            
+            return (
+              <div key={bomEntry.id} className="space-y-1">
+                <div className="flex items-center gap-2 text-sm text-slate-600 ml-6">
+                  <span className="font-semibold text-blue-600">→ Qty: {bomEntry.qty_per}</span>
+                  <span className="text-xs text-slate-400">Op: {bomEntry.operation_seq}</span>
+                </div>
+                <BomTreeNode 
+                  item={childItem} 
+                  items={items} 
+                  boms={boms} 
+                  level={level + 1}
+                  expandedItems={expandedItems}
+                  toggleExpand={toggleExpand}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const BomMaster = () => {
   const [boms, setBoms] = useState([]);
   const [items, setItems] = useState([]);
