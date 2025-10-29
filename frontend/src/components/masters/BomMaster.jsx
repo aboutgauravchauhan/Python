@@ -161,13 +161,24 @@ const BomMaster = () => {
       return;
     }
 
+    // Check if parent is FG and already has BOM entries
+    const parentItem = items.find(i => i.id === newBom.parent_item_id);
+    if (parentItem?.category === 'FG') {
+      const existingBoms = boms.filter(b => b.parent_item_id === newBom.parent_item_id);
+      if (existingBoms.length > 0) {
+        toast.error('This finished good already has a BOM. Only one BOM is allowed per FG. Please edit the existing BOM instead.');
+        return;
+      }
+    }
+
     try {
       await axios.post(`${API}/boms`, newBom);
       toast.success('BOM entry created successfully (ECN applied)');
       setNewBom({ parent_item_id: '', child_item_id: '', qty_per: 1, operation_seq: 1 });
       fetchData();
     } catch (error) {
-      toast.error('Failed to create BOM entry');
+      const errorMsg = error.response?.data?.detail || 'Failed to create BOM entry';
+      toast.error(errorMsg);
     }
   };
 
