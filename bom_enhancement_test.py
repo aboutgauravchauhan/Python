@@ -76,7 +76,7 @@ class BOMEnhancementTester:
         if success and customers:
             self.test_data['customers'] = customers
         
-        success, daily_demands = self.run_test("Get Daily Demands", "GET", "daily-demand", 200)
+        success, daily_demands = self.run_test("Get Daily Demands", "GET", "schedule/daily", 200)
         if success and daily_demands:
             self.test_data['daily_demands'] = daily_demands
             print(f"   Found {len(daily_demands)} daily demand records")
