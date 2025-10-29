@@ -2,7 +2,7 @@ import requests
 import json
 
 def test_dispatch_bom():
-    base_url = "https://mini-erp-2.preview.emergentagent.com/api"
+    base_url = "https://smart-inventory-118.preview.emergentagent.com/api"
     
     # Get customers, items, warehouses
     customers = requests.get(f"{base_url}/customers").json()
