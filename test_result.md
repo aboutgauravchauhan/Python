@@ -300,6 +300,30 @@ backend:
         comment: "✅ TESTED: Warehouse creation working correctly. Creates warehouse records with proper fields (name, type, location)."
 
 frontend:
+  - task: "BOM Tree View Edit/Delete Integration"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/components/masters/BomMaster.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Wired up edit and delete handlers in BomTreeNode component. Users can now edit component quantities and delete components directly from the hierarchical tree view."
+
+  - task: "One BOM per FG Warning - Frontend"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/components/masters/BomMaster.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Added frontend validation in handleCreate. Checks if parent is FG and already has BOM entries before submission. Shows user-friendly error message. Also displays backend error messages properly."
+
   - task: "GRN View Component"
     implemented: true
     working: "NA"
