@@ -395,14 +395,12 @@ metadata:
 
 test_plan:
   current_focus:
-    - "BOM Tree Edit/Delete Handlers"
-    - "One BOM per FG Restriction - Backend Validation"
-    - "MRP Multi-Level BOM Explosion"
     - "BOM Tree View Edit/Delete Integration"
     - "One BOM per FG Warning - Frontend"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
+  bom_backend_testing_complete: true
 
 agent_communication:
   - agent: "main"
