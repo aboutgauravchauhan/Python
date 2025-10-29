@@ -366,15 +366,17 @@ async def delete_item_sourcing(sourcing_id: str):
 # BOMs
 @api_router.post("/boms", response_model=BOM)
 async def create_bom(bom: BOM):
-    # Check if parent is FG and already has a BOM entry (one BOM per FG restriction)
+    # Validate that parent item can have a BOM (only FG and SFG)
     parent_item = await db.items.find_one({"id": bom.parent_item_id}, {"_id": 0})
-    if parent_item and parent_item.get('category') == 'FG':
-        existing_bom = await db.boms.find_one({"parent_item_id": bom.parent_item_id}, {"_id": 0})
-        if existing_bom:
-            raise HTTPException(
-                status_code=400, 
-                detail=f"BOM already exists for FG item {parent_item.get('part_number')}. Only one BOM is allowed per finished good. Please edit the existing BOM instead."
-            )
+    if not parent_item:
+        raise HTTPException(status_code=404, detail="Parent item not found")
+    
+    parent_category = parent_item.get('category')
+    if parent_category not in ['FG', 'SFG']:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Only FG (Finished Goods) and SFG (Semi-Finished Goods) items can have BOMs. {parent_item.get('part_number')} is {parent_category}."
+        )
     
     doc = bom.model_dump()
     doc['created_ts'] = doc['created_ts'].isoformat()
