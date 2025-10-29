@@ -103,12 +103,14 @@
 #====================================================================================================
 
 user_problem_statement: |
-  Implement complete inventory flow for Mini-ERP with:
-  1. GRN (Goods Receipt Note) module with QA inspection (PENDING/APPROVED/REJECTED)
-  2. Production Execution enhancement to update inventory with warehouse selection
-  3. Dispatch/Invoice module with FIFO inventory consumption and BOM explosion
-  4. Warehouse tracking for all inventory transactions
-  5. Full integration: Procurement → GRN → Inventory, Production → Inventory, Dispatch → Inventory deduction
+  BOM Enhancement Phase:
+  1. Edit/Delete functionality for components in multi-level BOM tree view
+  2. Enforce "one BOM per FG item" restriction to prevent duplicate BOMs for finished goods
+  3. Verify MRP correctly uses multi-level BOM structure for material requirements calculation
+  
+  Previous Implementation:
+  - Complete inventory flow (GRN, Production Execution, Dispatch)
+  - Multi-level BOM tree visualization
 
 backend:
   - task: "GRN Create API"
