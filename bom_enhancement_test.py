@@ -345,7 +345,7 @@ class BOMEnhancementTester:
             print(f"   ⚠️  No multi-level structure found - testing with available BOMs")
         
         # Check if we have daily demands
-        success, daily_demands = self.run_test("Get Daily Demands", "GET", "daily-demand", 200)
+        success, daily_demands = self.run_test("Get Daily Demands", "GET", "schedule/daily", 200)
         if not success or not daily_demands:
             print("❌ No daily demands found - cannot run MRP")
             return
