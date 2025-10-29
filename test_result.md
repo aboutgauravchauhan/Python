@@ -395,25 +395,35 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: |
-      Complete inventory flow implementation finished. All backend APIs created for:
-      1. GRN module with QA inspection (approve adds to inventory via FIFO transaction, reject doesn't)
-      2. Production execution with warehouse selection and inventory update via FIFO
-      3. Dispatch with FIFO consumption of both finished goods and BOM components
-      4. Inventory transactions for audit trail
+      BOM Enhancement Implementation Completed:
       
-      Frontend components created:
-      1. GrnView - manage GRN entries and QA actions
-      2. DispatchView - create dispatches with inventory checks and FIFO consumption
-      3. Updated ProductionExecutionView with warehouse selection
-      4. Updated PlannerDashboard with new tabs
+      Phase 1: Edit/Delete in BOM Tree View
+      - Wired up edit and delete handlers to BomTreeNode component
+      - Users can now edit component quantities and delete components directly in the hierarchical tree
+      - Both handlers (startEdit, handleDelete) passed correctly to recursive tree component
       
-      Key features:
-      - FIFO inventory tracking via inventory_transactions collection
-      - BOM explosion on dispatch with component consumption
-      - Warehouse tracking for all transactions
-      - QA gates for GRN approval/rejection
+      Phase 2: One BOM per FG Item Restriction
+      Backend:
+      - Added validation in POST /api/boms endpoint
+      - Checks if parent_item_id is FG category and already has BOM entry
+      - Returns HTTP 400 with descriptive error if duplicate BOM for FG attempted
+      Frontend:
+      - Added client-side check before submission for better UX
+      - Displays user-friendly error messages from backend
+      - Guides user to edit existing BOM instead of creating duplicate
       
-      Ready for backend testing to verify all APIs and data flow.
+      Phase 3: MRP Verification
+      - MRP already uses recursive explode_bom function that correctly handles multi-level BOMs
+      - Function calculates child quantities by multiplying parent qty with qty_per
+      - Handles lead times correctly for each level
+      - Need to verify with comprehensive test scenarios (FG → SFG → RM)
+      
+      Ready for backend testing:
+      1. Test BOM update and delete APIs
+      2. Test "one BOM per FG" validation (try creating duplicate BOM for FG item)
+      3. Test MRP calculation with multi-level BOMs (verify quantities cascade correctly)
+      
+      All services restarted and running.
   
   - agent: "testing"
     message: |
