@@ -3,7 +3,7 @@ import { Database, PackageOpen, Users, Building2, Cog, Briefcase, Warehouse } fr
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ItemMaster from './masters/ItemMaster';
-import BomMaster from './masters/BomMaster';
+import BomMaster from './masters/BomMasterNew';
 import SourcingMaster from './masters/SourcingMaster';
 import CustomerMaster from './masters/CustomerMaster';
 import VendorMaster from './masters/VendorMaster';
