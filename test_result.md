@@ -115,15 +115,18 @@ user_problem_statement: |
 backend:
   - task: "BOM Tree Edit/Delete Handlers"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Backend BOM update (PUT /api/boms/{id}) and delete (DELETE /api/boms/{id}) APIs already exist and functional. Frontend wired to use these in tree view."
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: BOM Update API (PUT /api/boms/{id}) working perfectly. Successfully updated qty_per from 1.5 to 2.0 and operation_seq from 6 to 11. Changes properly persisted in database. BOM Delete API (DELETE /api/boms/{id}) working correctly. Successfully deleted BOM entry and verified removal from database. BOM count reduced from 10 to 9 entries. Minor: Individual BOM GET endpoint returns 405 but doesn't affect core functionality."
 
   - task: "One BOM per FG Restriction - Backend Validation"
     implemented: true
