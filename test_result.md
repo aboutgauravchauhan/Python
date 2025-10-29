@@ -113,6 +113,42 @@ user_problem_statement: |
   - Multi-level BOM tree visualization
 
 backend:
+  - task: "BOM Tree Edit/Delete Handlers"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Backend BOM update (PUT /api/boms/{id}) and delete (DELETE /api/boms/{id}) APIs already exist and functional. Frontend wired to use these in tree view."
+
+  - task: "One BOM per FG Restriction - Backend Validation"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Added validation in POST /api/boms endpoint. Checks if parent_item is FG category and already has BOM entry. Returns 400 error with helpful message if duplicate BOM for FG detected."
+
+  - task: "MRP Multi-Level BOM Explosion"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "MRP already uses recursive explode_bom function (line 1053) that handles multi-level BOMs. Needs verification with test data (FG → SFG → RM scenarios)."
+
   - task: "GRN Create API"
     implemented: true
     working: true
