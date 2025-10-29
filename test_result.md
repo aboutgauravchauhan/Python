@@ -145,15 +145,18 @@ backend:
 
   - task: "MRP Multi-Level BOM Explosion"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "MRP already uses recursive explode_bom function (line 1053) that handles multi-level BOMs. Needs verification with test data (FG → SFG → RM scenarios)."
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: MRP Multi-Level BOM Explosion working excellently. Verified multi-level structure with 3 intermediate items (SFG/BOP). FG items correctly appear at level 0 (4 requirements), SFG/BOP items at level 1 (24 requirements), RM items at level 2 (12 requirements). Quantity calculations accurate: Parent qty 75.0 × BOM qty_per 2.0 = Child qty 150.0 (verified). Parent-child relationships properly maintained (36 child requirements). Generated 40 MRP requirements from 4 daily demands. All verifications passed (4/4)."
 
   - task: "GRN Create API"
     implemented: true
