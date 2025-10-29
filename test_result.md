@@ -382,10 +382,15 @@ metadata:
   backend_tests_passed: "42/42"
 
 test_plan:
-  current_focus: []
+  current_focus:
+    - "BOM Tree Edit/Delete Handlers"
+    - "One BOM per FG Restriction - Backend Validation"
+    - "MRP Multi-Level BOM Explosion"
+    - "BOM Tree View Edit/Delete Integration"
+    - "One BOM per FG Warning - Frontend"
   stuck_tasks: []
-  test_all: true
-  test_priority: "completed"
+  test_all: false
+  test_priority: "high_first"
 
 agent_communication:
   - agent: "main"
