@@ -130,15 +130,18 @@ backend:
 
   - task: "One BOM per FG Restriction - Backend Validation"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Added validation in POST /api/boms endpoint. Checks if parent_item is FG category and already has BOM entry. Returns 400 error with helpful message if duplicate BOM for FG detected."
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: One BOM per FG restriction working perfectly. Correctly prevents duplicate BOMs for FG items with HTTP 400 error. User-friendly error message: 'BOM already exists for FG item ADJRF2F002000_00. Only one BOM is allowed per finished good. Please edit the existing BOM instead.' Validation logic properly implemented and functioning as expected."
 
   - task: "MRP Multi-Level BOM Explosion"
     implemented: true
