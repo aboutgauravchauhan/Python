@@ -458,7 +458,7 @@ const BomMaster = () => {
             <CardTitle>Multi-Level BOM Tree (Hierarchical View)</CardTitle>
           </div>
           <CardDescription>
-            Expandable tree showing complete BOM hierarchy: FG → SFG → RM/BOP
+            Expandable tree showing complete BOM hierarchy: FG → SFG → RM/BOP. Edit or delete components directly in the tree.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -472,6 +472,8 @@ const BomMaster = () => {
                   level={0}
                   expandedItems={expandedItems}
                   toggleExpand={toggleExpand}
+                  onEdit={startEdit}
+                  onDelete={(bomId) => setDeleteDialog({ open: true, bomId })}
                 />
               </div>
             ))}
