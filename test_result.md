@@ -539,3 +539,47 @@ agent_communication:
       - This doesn't affect core BOM enhancement functionality
       
       ALL BOM ENHANCEMENT REQUIREMENTS SUCCESSFULLY IMPLEMENTED AND TESTED.
+  
+  - agent: "testing"
+    message: |
+      🎉 CRITICAL BUG FIX TESTING COMPLETED - BOM COMPONENT CONSUMPTION VERIFIED (100% SUCCESS)
+      
+      ✅ PRODUCTION COMPLETION WITH BOM COMPONENT CONSUMPTION - FULLY WORKING:
+      
+      COMPREHENSIVE TEST SCENARIO EXECUTED:
+      1. ✅ Initial State Captured:
+         - FG Item: ADJRF2F002000_00 with 2 BOM components
+         - Component 1: 50500-AAF-4000-24 (qty_per: 1.0) - Inventory: 795 units
+         - Component 2: 50500-ACL-J000-34 (qty_per: 1.0) - Inventory: 3674 units
+         - FG Inventory BEFORE: 249 units
+      
+      2. ✅ Work Order Execution:
+         - Used existing WO: WO-000007 for FG production
+         - Production started successfully (PLANNED → RUNNING)
+         - Production completed with 10 good units, 0 scrap
+      
+      3. ✅ BOM COMPONENT CONSUMPTION VERIFICATION:
+         - FG Inventory: 249 → 259 (+10 units) ✅ CORRECT INCREASE
+         - Component 1: 795 → 785 (-10 units) ✅ CORRECT DECREASE (10 × 1.0)
+         - Component 2: 3674 → 3664 (-10 units) ✅ CORRECT DECREASE (10 × 1.0)
+         - components_consumed array returned with complete details ✅
+      
+      4. ✅ FIFO CONSUMPTION VERIFIED:
+         - Oldest inventory transactions consumed first for both components
+         - Balance quantities correctly updated in inventory_transactions
+         - Proper audit trail maintained
+      
+      5. ✅ INVENTORY SUMMARY UPDATES:
+         - All inventory summaries correctly updated
+         - FG inventory increased by exact good_qty
+         - Component inventories decreased by exact (good_qty × qty_per)
+      
+      CRITICAL VERIFICATIONS PASSED:
+      ✅ User-reported bug COMPLETELY RESOLVED
+      ✅ SFG/Component inventory now correctly decreases during FG production
+      ✅ BOM-based material consumption working perfectly
+      ✅ FIFO consumption logic implemented correctly
+      ✅ Production completion API returns detailed component consumption data
+      ✅ All inventory transactions and summaries properly maintained
+      
+      THE PRODUCTION COMPLETION WITH BOM COMPONENT CONSUMPTION IS WORKING FLAWLESSLY.
