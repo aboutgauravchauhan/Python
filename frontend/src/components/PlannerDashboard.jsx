@@ -341,6 +341,10 @@ const PlannerDashboard = () => {
                 <InventoryView />
               </TabsContent>
 
+              <TabsContent value="transactions" data-testid="tab-content-transactions">
+                <TransactionManagement />
+              </TabsContent>
+
               <TabsContent value="masters" data-testid="tab-content-masters">
                 <MastersManagement />
               </TabsContent>
