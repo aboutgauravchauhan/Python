@@ -1287,7 +1287,7 @@ async def start_production(wo_id: str):
 
 @api_router.post("/production/complete/{wo_id}")
 async def complete_production(wo_id: str, completion: ProductionCompletionData):
-    """Complete production and add finished goods to inventory"""
+    """Complete production, add finished goods to inventory, and consume BOM components"""
     wo = await db.production_orders.find_one({"id": wo_id}, {"_id": 0})
     if not wo:
         raise HTTPException(status_code=404, detail="Work Order not found")
@@ -1305,7 +1305,9 @@ async def complete_production(wo_id: str, completion: ProductionCompletionData):
         }}
     )
     
-    # Create inventory transaction for good quantity
+    components_consumed = []
+    
+    # Create inventory transaction for good quantity (ADD FG to inventory)
     if completion.good_qty > 0:
         inv_txn = {
             "id": str(uuid.uuid4()),
@@ -1320,7 +1322,7 @@ async def complete_production(wo_id: str, completion: ProductionCompletionData):
         }
         await db.inventory_transactions.insert_one(inv_txn)
         
-        # Update inventory summary
+        # Update inventory summary for FG
         existing_inv = await db.inventory.find_one({
             "warehouse_id": completion.warehouse_id,
             "item_id": wo['item_id']
@@ -1347,11 +1349,66 @@ async def complete_production(wo_id: str, completion: ProductionCompletionData):
                 "last_txn_ts": datetime.now(timezone.utc).isoformat()
             }
             await db.inventory.insert_one(new_inv)
+        
+        # CONSUME BOM COMPONENTS from inventory
+        # Get BOM for this FG item
+        bom_entries = await db.boms.find({"parent_item_id": wo['item_id']}, {"_id": 0}).to_list(100)
+        
+        if bom_entries:
+            for bom in bom_entries:
+                component_qty_needed = completion.good_qty * bom['qty_per']
+                
+                # Get inventory transactions for this component (FIFO)
+                component_txns = await db.inventory_transactions.find({
+                    "item_id": bom['child_item_id'],
+                    "warehouse_id": completion.warehouse_id,
+                    "balance_qty": {"$gt": 0}
+                }, {"_id": 0}).sort("created_ts", 1).to_list(100)
+                
+                remaining_to_consume = component_qty_needed
+                
+                # Consume from oldest transactions first (FIFO)
+                for txn in component_txns:
+                    if remaining_to_consume <= 0:
+                        break
+                    
+                    consume_qty = min(txn['balance_qty'], remaining_to_consume)
+                    
+                    # Update transaction balance
+                    await db.inventory_transactions.update_one(
+                        {"id": txn['id']},
+                        {"$inc": {"balance_qty": -consume_qty}}
+                    )
+                    
+                    remaining_to_consume -= consume_qty
+                
+                # Update inventory summary for component (DECREASE)
+                component_inv = await db.inventory.find_one({
+                    "warehouse_id": completion.warehouse_id,
+                    "item_id": bom['child_item_id']
+                }, {"_id": 0})
+                
+                if component_inv:
+                    new_component_qty = component_inv['qty'] - component_qty_needed
+                    await db.inventory.update_one(
+                        {"id": component_inv['id']},
+                        {"$set": {
+                            "qty": max(0, new_component_qty),  # Don't go negative
+                            "last_txn_ts": datetime.now(timezone.utc).isoformat()
+                        }}
+                    )
+                    
+                    components_consumed.append({
+                        "item_id": bom['child_item_id'],
+                        "qty_consumed": component_qty_needed,
+                        "remaining_inventory": max(0, new_component_qty)
+                    })
     
     return {
-        "message": "Production completed and inventory updated",
+        "message": "Production completed, FG added to inventory, and BOM components consumed",
         "good_qty": completion.good_qty,
-        "scrap_qty": completion.scrap_qty
+        "scrap_qty": completion.scrap_qty,
+        "components_consumed": components_consumed
     }
 
 # Dashboard KPIs
