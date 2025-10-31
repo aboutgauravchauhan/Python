@@ -35,6 +35,8 @@ const VendorShipmentView = () => {
     shipment_status: 'READY_FOR_PICKUP',
     ready_date: new Date().toISOString().split('T')[0]
   });
+  
+  const [selectedPo, setSelectedPo] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -69,18 +71,22 @@ const VendorShipmentView = () => {
     }
   };
 
-  const handlePoSelect = async (poId) => {
-    if (!poId) return;
+  const handleApplyPo = async () => {
+    if (!selectedPo) {
+      toast.error('Please select a PO first');
+      return;
+    }
     
     try {
-      const res = await axios.get(`${API}/vendor-shipment/po-items/${poId}`);
+      const res = await axios.get(`${API}/vendor-shipment/po-items/${selectedPo}`);
       setNewShipment(prev => ({
         ...prev,
-        po_id: poId,
+        po_id: selectedPo,
         vendor_id: res.data.vendor_id,
         item_id: res.data.item_id,
         qty: res.data.qty
       }));
+      toast.success('PO details loaded successfully');
     } catch (error) {
       toast.error('Failed to load PO details');
     }
@@ -88,6 +94,17 @@ const VendorShipmentView = () => {
 
   const openCreateDialog = async () => {
     await generateShipmentNumber();
+    setSelectedPo('');
+    setNewShipment({
+      shipment_number: '',
+      po_id: '',
+      vendor_id: '',
+      item_id: '',
+      qty: 0,
+      warehouse_id: '',
+      shipment_status: 'READY_FOR_PICKUP',
+      ready_date: new Date().toISOString().split('T')[0]
+    });
     setShowCreateDialog(true);
   };
 
