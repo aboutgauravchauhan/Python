@@ -347,6 +347,10 @@ const PlannerDashboard = () => {
                 <TransactionManagement />
               </TabsContent>
 
+              <TabsContent value="users" data-testid="tab-content-users">
+                <UserManagement />
+              </TabsContent>
+
               <TabsContent value="masters" data-testid="tab-content-masters">
                 <MastersManagement />
               </TabsContent>
