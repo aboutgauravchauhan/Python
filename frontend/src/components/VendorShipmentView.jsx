@@ -104,7 +104,6 @@ const VendorShipmentView = () => {
   };
 
   const openCreateDialog = async () => {
-    await generateShipmentNumber();
     setSelectedPo('');
     setNewShipment({
       shipment_number: '',
@@ -117,6 +116,8 @@ const VendorShipmentView = () => {
       ready_date: new Date().toISOString().split('T')[0]
     });
     setShowCreateDialog(true);
+    // Generate shipment number after dialog opens
+    await generateShipmentNumber();
   };
 
   const getItemInfo = (id) => {
