@@ -702,27 +702,83 @@ class MiniERPTester:
             component_qty_before[bom['child_item_id']] = comp_qty_before
             print(f"   Component ({component_item.get('part_number') if component_item else bom['child_item_id']}) inventory BEFORE: {comp_qty_before}")
         
-        # Step 3: Create Work Order
-        print("\n🏭 STEP 3: Creating Work Order...")
+        # Step 3: Get or Create Work Order
+        print("\n🏭 STEP 3: Getting Work Orders...")
         
-        today = datetime.now().strftime('%Y-%m-%d')
-        test_wo = {
-            "wo_number": f"WO-BOM-TEST-{datetime.now().strftime('%Y%m%d%H%M%S')}",
-            "item_id": fg_with_bom['id'],
-            "prod_date": today,
-            "plan_qty": 10.0,
-            "status": "PLANNED",
-            "good_qty": 0,
-            "scrap_qty": 0
-        }
+        # First, check if there are existing work orders for our FG item
+        success, existing_wos = self.run_test("Get Existing Work Orders", "GET", "production/orders", 200)
         
-        success, wo = self.run_test("Create Work Order", "POST", "production/orders", 200, test_wo)
-        if not success or not wo:
-            print("❌ FAILED: Cannot create work order")
-            return False
+        suitable_wo = None
+        if success and existing_wos:
+            # Look for a PLANNED work order for our FG item
+            for wo in existing_wos:
+                if (wo.get('item_id') == fg_with_bom['id'] and 
+                    wo.get('status') == 'PLANNED' and 
+                    wo.get('plan_qty', 0) > 0):
+                    suitable_wo = wo
+                    break
         
-        wo_id = wo.get('id')
-        print(f"   Created WO: {wo.get('wo_number')} (ID: {wo_id})")
+        if suitable_wo:
+            wo_id = suitable_wo['id']
+            print(f"   Using existing WO: {suitable_wo.get('wo_number')} (ID: {wo_id})")
+            print(f"   Plan quantity: {suitable_wo.get('plan_qty')}")
+        else:
+            # Create a work order manually by calling the production planning API
+            print("   No suitable existing work order found. Need to create one through MRP/Production Planning...")
+            
+            # Check if we have MRP requirements
+            success, mrp_reqs = self.run_test("Check MRP Requirements", "GET", "mrp/requirements", 200)
+            if not success or not mrp_reqs:
+                print("   No MRP requirements found. Creating a simple schedule to generate work orders...")
+                
+                # Create a simple schedule to generate MRP and work orders
+                customers = self.test_data.get('customers', [])
+                if not customers:
+                    print("❌ FAILED: No customers available for schedule creation")
+                    return False
+                
+                # Create schedule
+                next_week = (datetime.now() + timedelta(days=7)).strftime('%Y-%m-%d')
+                end_date = (datetime.now() + timedelta(days=14)).strftime('%Y-%m-%d')
+                
+                test_schedule = [{
+                    "customer_id": customers[0]['id'],
+                    "item_id": fg_with_bom['id'],
+                    "start_date": next_week,
+                    "end_date": end_date,
+                    "qty": 20
+                }]
+                
+                success, _ = self.run_test("Upload Schedule", "POST", "schedule/upload", 200, test_schedule)
+                if success:
+                    print("   Schedule uploaded successfully")
+                
+                # Run MRP
+                success, _ = self.run_test("Run MRP", "POST", "mrp/run", 200)
+                if success:
+                    print("   MRP run successfully")
+                
+                # Generate production plan
+                success, plan_result = self.run_test("Generate Production Plan", "POST", "production/plan", 200)
+                if success and plan_result:
+                    print(f"   Production plan generated: {plan_result.get('production_orders_created', 0)} work orders created")
+                
+                # Get work orders again
+                success, new_wos = self.run_test("Get New Work Orders", "GET", "production/orders", 200)
+                if success and new_wos:
+                    for wo in new_wos:
+                        if (wo.get('item_id') == fg_with_bom['id'] and 
+                            wo.get('status') == 'PLANNED' and 
+                            wo.get('plan_qty', 0) > 0):
+                            suitable_wo = wo
+                            break
+            
+            if suitable_wo:
+                wo_id = suitable_wo['id']
+                print(f"   Created WO: {suitable_wo.get('wo_number')} (ID: {wo_id})")
+            else:
+                print("❌ FAILED: Cannot create or find suitable work order")
+                return False
         
         # Step 4: Start Production
         print("\n▶️ STEP 4: Starting Production...")
