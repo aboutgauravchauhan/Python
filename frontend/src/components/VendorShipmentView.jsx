@@ -420,16 +420,16 @@ const VendorShipmentView = () => {
             </div>
             <div>
               <Label htmlFor="warehouse">Warehouse *</Label>
-              <Select value={newShipment.warehouse_id} onValueChange={(val) => setNewShipment({ ...newShipment, warehouse_id: val })}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select warehouse" />
-                </SelectTrigger>
-                <SelectContent>
-                  {warehouses.map(w => (
-                    <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <select
+                className="w-full border border-slate-300 rounded-md p-2"
+                value={newShipment.warehouse_id}
+                onChange={(e) => setNewShipment({ ...newShipment, warehouse_id: e.target.value })}
+              >
+                <option value="">Select warehouse</option>
+                {warehouses.map(w => (
+                  <option key={w.id} value={w.id}>{w.name}</option>
+                ))}
+              </select>
             </div>
           </div>
           <DialogFooter>
