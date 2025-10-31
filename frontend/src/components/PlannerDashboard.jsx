@@ -252,7 +252,7 @@ const PlannerDashboard = () => {
           </CardHeader>
           <CardContent>
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-11 mb-6 gap-1">
+              <TabsList className="grid w-full grid-cols-12 mb-6 gap-1">
                 <TabsTrigger data-testid="tab-overview" value="overview" className="text-xs">Overview</TabsTrigger>
                 <TabsTrigger data-testid="tab-schedule" value="schedule" className="text-xs">Schedule</TabsTrigger>
                 <TabsTrigger data-testid="tab-demand" value="demand" className="text-xs">Demand</TabsTrigger>
@@ -263,6 +263,7 @@ const PlannerDashboard = () => {
                 <TabsTrigger data-testid="tab-production" value="production" className="text-xs">Production</TabsTrigger>
                 <TabsTrigger data-testid="tab-dispatch" value="dispatch" className="text-xs">Dispatch</TabsTrigger>
                 <TabsTrigger data-testid="tab-inventory" value="inventory" className="text-xs">Inventory</TabsTrigger>
+                <TabsTrigger data-testid="tab-transactions" value="transactions" className="text-xs">Transactions</TabsTrigger>
                 <TabsTrigger data-testid="tab-masters" value="masters" className="text-xs">Masters</TabsTrigger>
               </TabsList>
 
