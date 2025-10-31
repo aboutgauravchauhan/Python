@@ -316,12 +316,13 @@ const VendorShipmentView = () => {
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-4">
             <div>
-              <Label htmlFor="shipment_number">Shipment Number *</Label>
+              <Label htmlFor="shipment_number">Shipment Number * (Auto-Generated)</Label>
               <Input
                 id="shipment_number"
                 value={newShipment.shipment_number}
-                onChange={(e) => setNewShipment({ ...newShipment, shipment_number: e.target.value })}
-                placeholder="SHIP-001"
+                readOnly
+                className="bg-slate-100"
+                placeholder="SHP-YYYYMMDD-XXX"
               />
             </div>
             <div>
@@ -333,11 +334,11 @@ const VendorShipmentView = () => {
                 onChange={(e) => setNewShipment({ ...newShipment, ready_date: e.target.value })}
               />
             </div>
-            <div>
-              <Label htmlFor="po">Purchase Order *</Label>
-              <Select value={newShipment.po_id} onValueChange={(val) => setNewShipment({ ...newShipment, po_id: val })}>
+            <div className="col-span-2">
+              <Label htmlFor="po">Purchase Order * (Select PO to auto-fill details)</Label>
+              <Select value={newShipment.po_id} onValueChange={handlePoSelect}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select PO" />
+                  <SelectValue placeholder="Select PO to auto-fill item, vendor, qty" />
                 </SelectTrigger>
                 <SelectContent>
                   {pos.map(p => (
@@ -347,8 +348,8 @@ const VendorShipmentView = () => {
               </Select>
             </div>
             <div>
-              <Label htmlFor="vendor">Vendor *</Label>
-              <Select value={newShipment.vendor_id} onValueChange={(val) => setNewShipment({ ...newShipment, vendor_id: val })}>
+              <Label htmlFor="vendor">Vendor * (Auto-filled from PO)</Label>
+              <Select value={newShipment.vendor_id} onValueChange={(val) => setNewShipment({ ...newShipment, vendor_id: val })} disabled={!!newShipment.po_id}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select vendor" />
                 </SelectTrigger>
@@ -360,8 +361,8 @@ const VendorShipmentView = () => {
               </Select>
             </div>
             <div>
-              <Label htmlFor="item">Item *</Label>
-              <Select value={newShipment.item_id} onValueChange={(val) => setNewShipment({ ...newShipment, item_id: val })}>
+              <Label htmlFor="item">Item * (Auto-filled from PO)</Label>
+              <Select value={newShipment.item_id} onValueChange={(val) => setNewShipment({ ...newShipment, item_id: val })} disabled={!!newShipment.po_id}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select item" />
                 </SelectTrigger>
