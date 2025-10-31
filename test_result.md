@@ -411,8 +411,7 @@ metadata:
 
 test_plan:
   current_focus:
-    - "BOM Tree View Edit/Delete Integration"
-    - "One BOM per FG Warning - Frontend"
+    - "Production Completion with BOM Component Consumption"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
