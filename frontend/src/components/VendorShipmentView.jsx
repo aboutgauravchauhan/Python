@@ -469,8 +469,8 @@ const VendorShipmentView = () => {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
-            <Button onClick={handleCreateShipment}>Create Shipment</Button>
+            <Button type="button" variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
+            <Button type="button" onClick={handleCreateShipment}>Create Shipment</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
