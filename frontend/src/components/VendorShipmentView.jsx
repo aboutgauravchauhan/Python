@@ -130,37 +130,55 @@ const VendorShipmentView = () => {
   const getPoNumber = (id) => pos.find(p => p.id === id)?.po_number || 'N/A';
 
   const handleCreateShipment = async () => {
-    console.log('Create Shipment clicked, current state:', newShipment);
+    console.log('=== CREATE SHIPMENT BUTTON CLICKED ===');
+    console.log('Current shipment state:', JSON.stringify(newShipment, null, 2));
     
     // Check each required field individually for better error messages
     if (!newShipment.shipment_number) {
+      console.error('Missing shipment_number');
       toast.error('Shipment number is missing. Please close and reopen the dialog.');
       return;
     }
     if (!newShipment.po_id) {
+      console.error('Missing po_id');
       toast.error('Please select a PO and click Apply');
       return;
     }
     if (!newShipment.vendor_id) {
+      console.error('Missing vendor_id');
       toast.error('Vendor is missing. Please select a PO and click Apply');
       return;
     }
     if (!newShipment.item_id) {
+      console.error('Missing item_id');
       toast.error('Item is missing. Please select a PO and click Apply');
       return;
     }
     if (!newShipment.warehouse_id) {
+      console.error('Missing warehouse_id');
       toast.error('Please select a warehouse');
       return;
     }
-    if (!newShipment.qty || newShipment.qty <= 0) {
+    
+    // Convert qty to number if it's a string
+    const qty = typeof newShipment.qty === 'string' ? parseFloat(newShipment.qty) : newShipment.qty;
+    
+    if (!qty || qty <= 0 || isNaN(qty)) {
+      console.error('Invalid qty:', newShipment.qty, 'parsed:', qty);
       toast.error('Quantity must be greater than 0. Please select a PO and click Apply');
       return;
     }
 
     try {
-      console.log('Creating shipment with data:', newShipment);
-      await axios.post(`${API}/vendor-shipment/create`, newShipment);
+      const shipmentData = {
+        ...newShipment,
+        qty: qty  // Ensure qty is a number
+      };
+      console.log('Sending shipment data to API:', JSON.stringify(shipmentData, null, 2));
+      
+      const response = await axios.post(`${API}/vendor-shipment/create`, shipmentData);
+      console.log('API response:', response.data);
+      
       toast.success('Vendor shipment created successfully');
       setShowCreateDialog(false);
       setNewShipment({
@@ -176,6 +194,7 @@ const VendorShipmentView = () => {
       fetchData();
     } catch (error) {
       console.error('Error creating shipment:', error);
+      console.error('Error response:', error.response?.data);
       toast.error(error.response?.data?.detail || 'Failed to create shipment');
     }
   };
