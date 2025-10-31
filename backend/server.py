@@ -1774,6 +1774,257 @@ async def get_manual_transactions(
     
     return txns
 
+# ============ USER MANAGEMENT APIs ============
+
+@api_router.post("/roles/init-defaults")
+async def initialize_default_roles():
+    """Initialize default roles if they don't exist"""
+    
+    default_roles = [
+        {
+            "id": "role-admin",
+            "name": "Admin",
+            "description": "Full system access",
+            "is_default": True,
+            "permissions": {
+                "schedule": {"view": True, "create": True, "edit": True, "delete": True},
+                "demand": {"view": True, "create": True, "edit": True, "delete": True},
+                "mrp": {"view": True, "create": True, "edit": True, "delete": True},
+                "procurement": {"view": True, "create": True, "edit": True, "delete": True},
+                "shipment": {"view": True, "create": True, "edit": True, "delete": True},
+                "grn": {"view": True, "create": True, "edit": True, "delete": True},
+                "production": {"view": True, "create": True, "edit": True, "delete": True},
+                "dispatch": {"view": True, "create": True, "edit": True, "delete": True},
+                "inventory": {"view": True, "create": True, "edit": True, "delete": True},
+                "transactions": {"view": True, "create": True, "edit": True, "delete": True},
+                "masters": {"view": True, "create": True, "edit": True, "delete": True},
+            }
+        },
+        {
+            "id": "role-planner",
+            "name": "Planner",
+            "description": "Planning and procurement access",
+            "is_default": True,
+            "permissions": {
+                "schedule": {"view": True, "create": True, "edit": True, "delete": True},
+                "demand": {"view": True, "create": True, "edit": True, "delete": True},
+                "mrp": {"view": True, "create": True, "edit": True, "delete": False},
+                "procurement": {"view": True, "create": True, "edit": True, "delete": False},
+                "shipment": {"view": True, "create": False, "edit": False, "delete": False},
+                "grn": {"view": True, "create": False, "edit": False, "delete": False},
+                "production": {"view": True, "create": False, "edit": False, "delete": False},
+                "dispatch": {"view": True, "create": False, "edit": False, "delete": False},
+                "inventory": {"view": True, "create": False, "edit": False, "delete": False},
+                "transactions": {"view": True, "create": False, "edit": False, "delete": False},
+                "masters": {"view": True, "create": False, "edit": False, "delete": False},
+            }
+        },
+        {
+            "id": "role-production",
+            "name": "Production Manager",
+            "description": "Production and inventory management",
+            "is_default": True,
+            "permissions": {
+                "schedule": {"view": True, "create": False, "edit": False, "delete": False},
+                "demand": {"view": True, "create": False, "edit": False, "delete": False},
+                "mrp": {"view": True, "create": False, "edit": False, "delete": False},
+                "procurement": {"view": True, "create": False, "edit": False, "delete": False},
+                "shipment": {"view": True, "create": False, "edit": False, "delete": False},
+                "grn": {"view": True, "create": False, "edit": False, "delete": False},
+                "production": {"view": True, "create": True, "edit": True, "delete": False},
+                "dispatch": {"view": True, "create": False, "edit": False, "delete": False},
+                "inventory": {"view": True, "create": False, "edit": True, "delete": False},
+                "transactions": {"view": True, "create": True, "edit": False, "delete": False},
+                "masters": {"view": True, "create": False, "edit": False, "delete": False},
+            }
+        },
+        {
+            "id": "role-warehouse",
+            "name": "Warehouse Manager",
+            "description": "Warehouse operations access",
+            "is_default": True,
+            "permissions": {
+                "schedule": {"view": True, "create": False, "edit": False, "delete": False},
+                "demand": {"view": True, "create": False, "edit": False, "delete": False},
+                "mrp": {"view": True, "create": False, "edit": False, "delete": False},
+                "procurement": {"view": True, "create": False, "edit": False, "delete": False},
+                "shipment": {"view": True, "create": True, "edit": True, "delete": False},
+                "grn": {"view": True, "create": True, "edit": True, "delete": False},
+                "production": {"view": True, "create": False, "edit": False, "delete": False},
+                "dispatch": {"view": True, "create": True, "edit": True, "delete": False},
+                "inventory": {"view": True, "create": False, "edit": False, "delete": False},
+                "transactions": {"view": True, "create": True, "edit": False, "delete": False},
+                "masters": {"view": True, "create": False, "edit": False, "delete": False},
+            }
+        },
+        {
+            "id": "role-viewer",
+            "name": "Viewer",
+            "description": "Read-only access to all modules",
+            "is_default": True,
+            "permissions": {
+                "schedule": {"view": True, "create": False, "edit": False, "delete": False},
+                "demand": {"view": True, "create": False, "edit": False, "delete": False},
+                "mrp": {"view": True, "create": False, "edit": False, "delete": False},
+                "procurement": {"view": True, "create": False, "edit": False, "delete": False},
+                "shipment": {"view": True, "create": False, "edit": False, "delete": False},
+                "grn": {"view": True, "create": False, "edit": False, "delete": False},
+                "production": {"view": True, "create": False, "edit": False, "delete": False},
+                "dispatch": {"view": True, "create": False, "edit": False, "delete": False},
+                "inventory": {"view": True, "create": False, "edit": False, "delete": False},
+                "transactions": {"view": True, "create": False, "edit": False, "delete": False},
+                "masters": {"view": True, "create": False, "edit": False, "delete": False},
+            }
+        }
+    ]
+    
+    created_count = 0
+    for role_data in default_roles:
+        existing = await db.roles.find_one({"id": role_data["id"]}, {"_id": 0})
+        if not existing:
+            await db.roles.insert_one(role_data)
+            created_count += 1
+    
+    return {"message": f"Initialized {created_count} default roles"}
+
+@api_router.get("/roles", response_model=List[Role])
+async def get_roles():
+    """Get all roles"""
+    roles = await db.roles.find({}, {"_id": 0}).to_list(1000)
+    return roles
+
+@api_router.post("/roles", response_model=Role)
+async def create_role(role: Role):
+    """Create a new custom role"""
+    # Prevent creating roles with default flag
+    role.is_default = False
+    
+    doc = role.model_dump()
+    if 'created_ts' in doc:
+        doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.roles.insert_one(doc)
+    return role
+
+@api_router.put("/roles/{role_id}", response_model=Role)
+async def update_role(role_id: str, role: Role):
+    """Update a role (cannot update default roles)"""
+    existing = await db.roles.find_one({"id": role_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Role not found")
+    
+    if existing.get('is_default', False):
+        raise HTTPException(status_code=400, detail="Cannot modify default roles")
+    
+    doc = role.model_dump()
+    if 'created_ts' in doc:
+        doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.roles.update_one({"id": role_id}, {"$set": doc})
+    return role
+
+@api_router.delete("/roles/{role_id}")
+async def delete_role(role_id: str):
+    """Delete a custom role (cannot delete default roles)"""
+    existing = await db.roles.find_one({"id": role_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Role not found")
+    
+    if existing.get('is_default', False):
+        raise HTTPException(status_code=400, detail="Cannot delete default roles")
+    
+    # Check if any users have this role
+    user_count = await db.users.count_documents({"role_id": role_id})
+    if user_count > 0:
+        raise HTTPException(status_code=400, detail=f"Cannot delete role. {user_count} user(s) assigned to this role")
+    
+    await db.roles.delete_one({"id": role_id})
+    return {"message": "Role deleted successfully"}
+
+@api_router.get("/users", response_model=List[User])
+async def get_users():
+    """Get all users"""
+    users = await db.users.find({}, {"_id": 0}).to_list(1000)
+    # Hide password hash
+    for user in users:
+        user.pop('password_hash', None)
+    return users
+
+@api_router.post("/users", response_model=User)
+async def create_user(user: User):
+    """Create a new user"""
+    # Check if username or email already exists
+    existing = await db.users.find_one({
+        "$or": [
+            {"username": user.username},
+            {"email": user.email}
+        ]
+    }, {"_id": 0})
+    
+    if existing:
+        raise HTTPException(status_code=400, detail="Username or email already exists")
+    
+    # Check if role exists
+    role = await db.roles.find_one({"id": user.role_id}, {"_id": 0})
+    if not role:
+        raise HTTPException(status_code=404, detail="Role not found")
+    
+    doc = user.model_dump()
+    if 'created_ts' in doc:
+        doc['created_ts'] = doc['created_ts'].isoformat()
+    if 'last_login' in doc and doc['last_login']:
+        doc['last_login'] = doc['last_login'].isoformat()
+    
+    await db.users.insert_one(doc)
+    
+    # Return without password hash
+    user.password_hash = None
+    return user
+
+@api_router.put("/users/{user_id}", response_model=User)
+async def update_user(user_id: str, user: User):
+    """Update a user"""
+    existing = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Check if role exists
+    role = await db.roles.find_one({"id": user.role_id}, {"_id": 0})
+    if not role:
+        raise HTTPException(status_code=404, detail="Role not found")
+    
+    doc = user.model_dump()
+    if 'created_ts' in doc:
+        doc['created_ts'] = doc['created_ts'].isoformat()
+    if 'last_login' in doc and doc['last_login']:
+        doc['last_login'] = doc['last_login'].isoformat()
+    
+    await db.users.update_one({"id": user_id}, {"$set": doc})
+    
+    # Return without password hash
+    user.password_hash = None
+    return user
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(user_id: str):
+    """Delete a user"""
+    existing = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    await db.users.delete_one({"id": user_id})
+    return {"message": "User deleted successfully"}
+
+@api_router.post("/users/{user_id}/toggle-active")
+async def toggle_user_active(user_id: str):
+    """Toggle user active status"""
+    existing = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    new_status = not existing.get('is_active', True)
+    await db.users.update_one({"id": user_id}, {"$set": {"is_active": new_status}})
+    
+    return {"message": f"User {'activated' if new_status else 'deactivated'} successfully", "is_active": new_status}
+
 app.include_router(api_router)
 
 app.add_middleware(
