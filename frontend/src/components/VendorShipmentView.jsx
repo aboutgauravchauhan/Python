@@ -354,16 +354,18 @@ const VendorShipmentView = () => {
             <div className="col-span-2">
               <Label htmlFor="po">Purchase Order * (Step 1: Select PO)</Label>
               <div className="flex gap-2">
-                <Select value={selectedPo} onValueChange={setSelectedPo}>
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="Select PO first" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {pos.map(p => (
-                      <SelectItem key={p.id} value={p.id}>{p.po_number} - {getItemInfo(p.item_id)}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <select
+                  className="flex-1 border border-slate-300 rounded-md p-2"
+                  value={selectedPo}
+                  onChange={(e) => setSelectedPo(e.target.value)}
+                >
+                  <option value="">Select PO first</option>
+                  {pos.map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.po_number} - {getItemInfo(p.item_id)}
+                    </option>
+                  ))}
+                </select>
                 <Button 
                   type="button"
                   onClick={handleApplyPo}
