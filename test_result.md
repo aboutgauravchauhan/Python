@@ -103,14 +103,15 @@
 #====================================================================================================
 
 user_problem_statement: |
-  BOM Enhancement Phase:
-  1. Edit/Delete functionality for components in multi-level BOM tree view
-  2. Enforce "one BOM per FG item" restriction to prevent duplicate BOMs for finished goods
-  3. Verify MRP correctly uses multi-level BOM structure for material requirements calculation
+  BOM Component Consumption in Production:
+  1. Production completion should consume BOM components from inventory
+  2. When FG is produced, component inventory should decrease based on BOM quantities
+  3. Example: Produce 10 FG → FG inventory +10, Component inventory -20 (if BOM qty_per = 2)
   
   Previous Implementation:
+  - Unified BOM Management interface (tree-based with inline editing)
   - Complete inventory flow (GRN, Production Execution, Dispatch)
-  - Multi-level BOM tree visualization
+  - Multi-level BOM structure verified in MRP
 
 backend:
   - task: "BOM Tree Edit/Delete Handlers"
