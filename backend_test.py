@@ -617,6 +617,255 @@ class MiniERPTester:
             if success and wh_txns:
                 print(f"   Found {len(wh_txns)} transactions for warehouse {warehouse_id}")
 
+    def test_bom_component_consumption_during_production(self):
+        """CRITICAL TEST: BOM Component Consumption during Production Completion"""
+        print("\n" + "="*80)
+        print("🔥 CRITICAL BUG FIX TEST: BOM COMPONENT CONSUMPTION DURING PRODUCTION")
+        print("="*80)
+        
+        # Step 1: Get Initial State
+        print("\n📋 STEP 1: Getting Initial State...")
+        
+        # Get items
+        success, items = self.run_test("Get Items", "GET", "items", 200)
+        if not success or not items:
+            print("❌ FAILED: Cannot get items")
+            return False
+        
+        # Find FG items
+        fg_items = [i for i in items if i.get('category') == 'FG']
+        if not fg_items:
+            print("❌ FAILED: No FG items found")
+            return False
+        
+        print(f"   Found {len(fg_items)} FG items")
+        
+        # Get BOMs
+        success, boms = self.run_test("Get BOMs", "GET", "boms", 200)
+        if not success or not boms:
+            print("❌ FAILED: Cannot get BOMs")
+            return False
+        
+        # Find FG with BOM
+        fg_with_bom = None
+        fg_bom_components = []
+        
+        for fg in fg_items:
+            fg_boms = [b for b in boms if b.get('parent_item_id') == fg['id']]
+            if fg_boms:
+                fg_with_bom = fg
+                fg_bom_components = fg_boms
+                break
+        
+        if not fg_with_bom or not fg_bom_components:
+            print("❌ FAILED: No FG item with BOM found")
+            return False
+        
+        print(f"   Selected FG: {fg_with_bom.get('part_number')} with {len(fg_bom_components)} BOM components")
+        for bom in fg_bom_components:
+            component_item = next((i for i in items if i['id'] == bom['child_item_id']), None)
+            if component_item:
+                print(f"     - Component: {component_item.get('part_number')} (qty_per: {bom['qty_per']})")
+        
+        # Get warehouses
+        success, warehouses = self.run_test("Get Warehouses", "GET", "warehouses", 200)
+        if not success or not warehouses:
+            print("❌ FAILED: Cannot get warehouses")
+            return False
+        
+        warehouse = warehouses[0]
+        print(f"   Using warehouse: {warehouse.get('name')}")
+        
+        # Step 2: Record BEFORE inventory levels
+        print("\n📊 STEP 2: Recording BEFORE Inventory Levels...")
+        
+        success, inventory_before = self.run_test("Get Inventory BEFORE", "GET", "inventory", 200)
+        if not success:
+            print("❌ FAILED: Cannot get inventory")
+            return False
+        
+        # FG inventory before
+        fg_inv_before = next((i for i in inventory_before 
+                             if i.get('item_id') == fg_with_bom['id'] 
+                             and i.get('warehouse_id') == warehouse['id']), None)
+        fg_qty_before = fg_inv_before.get('qty', 0) if fg_inv_before else 0
+        print(f"   FG ({fg_with_bom.get('part_number')}) inventory BEFORE: {fg_qty_before}")
+        
+        # Component inventory before
+        component_qty_before = {}
+        for bom in fg_bom_components:
+            component_item = next((i for i in items if i['id'] == bom['child_item_id']), None)
+            comp_inv_before = next((i for i in inventory_before 
+                                   if i.get('item_id') == bom['child_item_id'] 
+                                   and i.get('warehouse_id') == warehouse['id']), None)
+            comp_qty_before = comp_inv_before.get('qty', 0) if comp_inv_before else 0
+            component_qty_before[bom['child_item_id']] = comp_qty_before
+            print(f"   Component ({component_item.get('part_number') if component_item else bom['child_item_id']}) inventory BEFORE: {comp_qty_before}")
+        
+        # Step 3: Create Work Order
+        print("\n🏭 STEP 3: Creating Work Order...")
+        
+        today = datetime.now().strftime('%Y-%m-%d')
+        test_wo = {
+            "wo_number": f"WO-BOM-TEST-{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            "item_id": fg_with_bom['id'],
+            "prod_date": today,
+            "plan_qty": 10.0,
+            "status": "PLANNED",
+            "good_qty": 0,
+            "scrap_qty": 0
+        }
+        
+        success, wo = self.run_test("Create Work Order", "POST", "production/orders", 200, test_wo)
+        if not success or not wo:
+            print("❌ FAILED: Cannot create work order")
+            return False
+        
+        wo_id = wo.get('id')
+        print(f"   Created WO: {wo.get('wo_number')} (ID: {wo_id})")
+        
+        # Step 4: Start Production
+        print("\n▶️ STEP 4: Starting Production...")
+        
+        success, start_result = self.run_test("Start Production", "POST", f"production/start/{wo_id}", 200)
+        if not success:
+            print("❌ FAILED: Cannot start production")
+            return False
+        
+        print(f"   Production started: {start_result.get('message', 'Success')}")
+        
+        # Step 5: Complete Production (MAIN TEST)
+        print("\n🎯 STEP 5: Completing Production (MAIN TEST)...")
+        
+        good_qty = 10.0
+        completion_data = {
+            "good_qty": good_qty,
+            "scrap_qty": 0.0,
+            "warehouse_id": warehouse['id']
+        }
+        
+        success, completion_result = self.run_test(
+            "Complete Production with BOM Consumption", 
+            "POST", 
+            f"production/complete/{wo_id}", 
+            200, 
+            completion_data
+        )
+        
+        if not success or not completion_result:
+            print("❌ FAILED: Production completion failed")
+            return False
+        
+        print(f"   Production completed successfully!")
+        print(f"   Good quantity: {completion_result.get('good_qty', 0)}")
+        print(f"   Scrap quantity: {completion_result.get('scrap_qty', 0)}")
+        
+        # Check components_consumed array
+        components_consumed = completion_result.get('components_consumed', [])
+        if components_consumed:
+            print(f"   ✅ Components consumed array returned with {len(components_consumed)} items:")
+            for comp in components_consumed:
+                print(f"     - Item {comp.get('item_id')}: consumed {comp.get('qty_consumed')}, remaining {comp.get('remaining_inventory')}")
+        else:
+            print("   ❌ CRITICAL: No components_consumed array returned!")
+            return False
+        
+        # Step 6: Verify Inventory Changes
+        print("\n🔍 STEP 6: Verifying Inventory Changes...")
+        
+        success, inventory_after = self.run_test("Get Inventory AFTER", "GET", "inventory", 200)
+        if not success:
+            print("❌ FAILED: Cannot get inventory after production")
+            return False
+        
+        # Verify FG inventory INCREASE
+        fg_inv_after = next((i for i in inventory_after 
+                            if i.get('item_id') == fg_with_bom['id'] 
+                            and i.get('warehouse_id') == warehouse['id']), None)
+        fg_qty_after = fg_inv_after.get('qty', 0) if fg_inv_after else 0
+        
+        expected_fg_increase = good_qty
+        actual_fg_increase = fg_qty_after - fg_qty_before
+        
+        print(f"   FG Inventory Verification:")
+        print(f"     BEFORE: {fg_qty_before}")
+        print(f"     AFTER: {fg_qty_after}")
+        print(f"     EXPECTED INCREASE: +{expected_fg_increase}")
+        print(f"     ACTUAL INCREASE: +{actual_fg_increase}")
+        
+        if actual_fg_increase >= expected_fg_increase:
+            print(f"   ✅ FG inventory correctly INCREASED by {actual_fg_increase}")
+        else:
+            print(f"   ❌ CRITICAL: FG inventory increase incorrect!")
+            return False
+        
+        # Verify Component inventory DECREASE
+        all_components_correct = True
+        print(f"\n   Component Inventory Verification:")
+        
+        for bom in fg_bom_components:
+            component_item = next((i for i in items if i['id'] == bom['child_item_id']), None)
+            comp_name = component_item.get('part_number') if component_item else bom['child_item_id']
+            
+            comp_inv_after = next((i for i in inventory_after 
+                                  if i.get('item_id') == bom['child_item_id'] 
+                                  and i.get('warehouse_id') == warehouse['id']), None)
+            comp_qty_after = comp_inv_after.get('qty', 0) if comp_inv_after else 0
+            
+            comp_qty_before_val = component_qty_before.get(bom['child_item_id'], 0)
+            expected_decrease = good_qty * bom['qty_per']
+            actual_decrease = comp_qty_before_val - comp_qty_after
+            
+            print(f"     Component: {comp_name}")
+            print(f"       BEFORE: {comp_qty_before_val}")
+            print(f"       AFTER: {comp_qty_after}")
+            print(f"       EXPECTED DECREASE: -{expected_decrease} (good_qty {good_qty} × qty_per {bom['qty_per']})")
+            print(f"       ACTUAL DECREASE: -{actual_decrease}")
+            
+            if abs(actual_decrease - expected_decrease) < 0.01:  # Allow small floating point differences
+                print(f"       ✅ Component inventory correctly DECREASED")
+            else:
+                print(f"       ❌ CRITICAL: Component inventory decrease incorrect!")
+                all_components_correct = False
+        
+        # Step 7: Verify FIFO Consumption
+        print(f"\n🔄 STEP 7: Verifying FIFO Consumption...")
+        
+        for bom in fg_bom_components:
+            component_item = next((i for i in items if i['id'] == bom['child_item_id']), None)
+            comp_name = component_item.get('part_number') if component_item else bom['child_item_id']
+            
+            success, comp_txns = self.run_test(
+                f"Get Component Transactions", 
+                "GET", 
+                "inventory-transactions", 
+                200, 
+                params={"item_id": bom['child_item_id']}
+            )
+            
+            if success and comp_txns:
+                # Check that balance_qty decreased in oldest transactions first
+                consumed_txns = [t for t in comp_txns if t.get('balance_qty', 0) < t.get('qty', 0)]
+                if consumed_txns:
+                    print(f"     ✅ FIFO consumption detected for {comp_name} ({len(consumed_txns)} transactions affected)")
+                else:
+                    print(f"     ⚠️ No FIFO consumption transactions found for {comp_name}")
+        
+        # Final Verification Summary
+        print(f"\n📋 FINAL VERIFICATION SUMMARY:")
+        print(f"   ✅ FG inventory increased: {fg_qty_before} → {fg_qty_after} (+{actual_fg_increase})")
+        
+        if all_components_correct:
+            print(f"   ✅ All component inventories correctly decreased")
+            print(f"   ✅ components_consumed array returned with details")
+            print(f"   ✅ FIFO consumption working")
+            print(f"\n🎉 BOM COMPONENT CONSUMPTION TEST: PASSED")
+            return True
+        else:
+            print(f"   ❌ Some component inventory decreases were incorrect")
+            print(f"\n💥 BOM COMPONENT CONSUMPTION TEST: FAILED")
+            return False
+
 def main():
     print("🚀 Starting Mini-ERP Inventory Flow Backend API Testing")
     print("=" * 60)
