@@ -488,8 +488,20 @@ const VendorShipmentView = () => {
             </div>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
-            <Button type="button" onClick={handleCreateShipment}>Create Shipment</Button>
+            <button
+              type="button"
+              className="px-4 py-2 border border-slate-300 rounded-md hover:bg-slate-100"
+              onClick={() => setShowCreateDialog(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+              onClick={handleCreateShipment}
+            >
+              Create Shipment
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
