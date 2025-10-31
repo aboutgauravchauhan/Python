@@ -600,6 +600,47 @@ async def create_warehouse(warehouse: Warehouse):
 
 # ============ VENDOR SHIPMENT TRACKING APIs ============
 
+@api_router.post("/vendor-shipment/generate-number")
+async def generate_shipment_number():
+    """Generate auto shipment number in format SHP-YYYYMMDD-XXX"""
+    from datetime import date
+    today = date.today().strftime("%Y%m%d")
+    
+    # Count today's shipments
+    count = await db.vendor_shipments.count_documents({
+        "shipment_number": {"$regex": f"^SHP-{today}-"}
+    })
+    
+    next_num = str(count + 1).zfill(3)
+    shipment_number = f"SHP-{today}-{next_num}"
+    
+    return {"shipment_number": shipment_number}
+
+@api_router.get("/vendor-shipment/po-items/{po_id}")
+async def get_po_items_for_shipment(po_id: str):
+    """Get items from a specific PO for shipment creation"""
+    po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase Order not found")
+    
+    # Get item details
+    item = await db.items.find_one({"id": po['item_id']}, {"_id": 0})
+    
+    # Get vendor details
+    vendor = await db.vendors.find_one({"id": po['vendor_id']}, {"_id": 0})
+    
+    return {
+        "po_id": po['id'],
+        "po_number": po.get('po_number', po['id'][:8]),
+        "item_id": po['item_id'],
+        "item_part_number": item['part_number'] if item else "Unknown",
+        "item_description": item['description'] if item else "Unknown",
+        "vendor_id": po['vendor_id'],
+        "vendor_name": vendor['name'] if vendor else "Unknown",
+        "qty": po['qty_to_procure'],
+        "delivery_date": po.get('delivery_date', '')
+    }
+
 @api_router.post("/vendor-shipment/create", response_model=VendorShipment)
 async def create_vendor_shipment(shipment: VendorShipment):
     """Create a new vendor shipment entry"""
