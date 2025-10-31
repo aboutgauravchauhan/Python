@@ -72,23 +72,34 @@ const VendorShipmentView = () => {
   };
 
   const handleApplyPo = async () => {
+    console.log('Apply button clicked, selectedPo:', selectedPo);
+    
     if (!selectedPo) {
       toast.error('Please select a PO first');
       return;
     }
     
     try {
+      console.log('Fetching PO details for:', selectedPo);
       const res = await axios.get(`${API}/vendor-shipment/po-items/${selectedPo}`);
-      setNewShipment(prev => ({
-        ...prev,
-        po_id: selectedPo,
-        vendor_id: res.data.vendor_id,
-        item_id: res.data.item_id,
-        qty: res.data.qty
-      }));
+      console.log('PO details received:', res.data);
+      
+      setNewShipment(prev => {
+        const updated = {
+          ...prev,
+          po_id: selectedPo,
+          vendor_id: res.data.vendor_id,
+          item_id: res.data.item_id,
+          qty: res.data.qty
+        };
+        console.log('Updating shipment state:', updated);
+        return updated;
+      });
+      
       toast.success('PO details loaded successfully');
     } catch (error) {
-      toast.error('Failed to load PO details');
+      console.error('Error loading PO details:', error);
+      toast.error('Failed to load PO details: ' + (error.response?.data?.detail || error.message));
     }
   };
 
