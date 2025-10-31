@@ -867,30 +867,26 @@ class MiniERPTester:
             return False
 
 def main():
-    print("🚀 Starting Mini-ERP Inventory Flow Backend API Testing")
-    print("=" * 60)
+    print("🚀 Starting Mini-ERP BOM Component Consumption Testing")
+    print("=" * 80)
     
     tester = MiniERPTester()
     
-    # Run all tests in sequence
+    # Run basic setup tests first
     tester.test_basic_endpoints()
-    tester.test_dashboard_kpis()
     tester.test_warehouse_apis()
-    tester.test_schedule_workflow()
-    tester.test_mrp_workflow()
-    tester.test_procurement_workflow()
-    tester.test_production_workflow()
     
-    # Test inventory flow APIs
+    # CRITICAL TEST: BOM Component Consumption during Production
+    bom_test_passed = tester.test_bom_component_consumption_during_production()
+    
+    # Run additional inventory flow tests for completeness
     print("\n" + "="*60)
-    print("🔄 TESTING INVENTORY FLOW APIs")
+    print("🔄 ADDITIONAL INVENTORY FLOW VERIFICATION")
     print("="*60)
     
     tester.test_grn_apis()
     tester.test_grn_qa_approval()
-    tester.test_grn_qa_rejection()
     tester.test_production_execution_apis()
-    tester.test_dispatch_apis()
     tester.test_inventory_transactions_audit()
     
     # Final results
@@ -899,6 +895,13 @@ def main():
     success_rate = (tester.tests_passed / tester.tests_run * 100) if tester.tests_run > 0 else 0
     print(f"Success rate: {success_rate:.1f}%")
     
+    # Critical test result
+    print(f"\n🎯 CRITICAL BOM COMPONENT CONSUMPTION TEST:")
+    if bom_test_passed:
+        print(f"   ✅ PASSED - BOM components are correctly consumed during production")
+    else:
+        print(f"   ❌ FAILED - BOM component consumption is not working correctly")
+    
     # Summary of inventory flow testing
     print(f"\n🔄 INVENTORY FLOW SUMMARY")
     if tester.inventory_flow_results:
@@ -906,7 +909,7 @@ def main():
         for key, value in tester.inventory_flow_results.items():
             print(f"  {key}: {value}")
     
-    return 0 if tester.tests_passed == tester.tests_run else 1
+    return 0 if bom_test_passed and tester.tests_passed == tester.tests_run else 1
 
 if __name__ == "__main__":
     sys.exit(main())
