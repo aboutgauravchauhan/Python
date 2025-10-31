@@ -248,6 +248,22 @@ class VendorShipment(BaseModel):
     pickup_date: Optional[str] = None  # YYYY-MM-DD
     received_date: Optional[str] = None  # YYYY-MM-DD
     warehouse_id: str
+
+class ManualTransaction(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    movement_type: str  # 101, 501, 531, 711, 201, 261, 601, 551, 311, 312
+    item_id: str
+    warehouse_id: str
+    qty: float
+    reference: Optional[str] = None
+    remarks: Optional[str] = None
+    txn_date: str  # YYYY-MM-DD
+    to_warehouse_id: Optional[str] = None  # For transfer movements (311/312)
+    vendor_id: Optional[str] = None  # For receipts from vendor
+    customer_id: Optional[str] = None  # For customer returns
+    cost_center: Optional[str] = None  # For cost center issues
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     remarks: Optional[str] = None
     grn_id: Optional[str] = None  # Linked GRN after received
     created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
