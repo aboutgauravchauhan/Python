@@ -379,31 +379,33 @@ const VendorShipmentView = () => {
             </div>
             <div>
               <Label htmlFor="vendor">Vendor * (Auto-filled from PO)</Label>
-              <Select value={newShipment.vendor_id} onValueChange={(val) => setNewShipment({ ...newShipment, vendor_id: val })} disabled>
-                <SelectTrigger className="bg-slate-100">
-                  <SelectValue placeholder="Select PO and apply first" />
-                </SelectTrigger>
-                <SelectContent>
-                  {vendors.map(v => (
-                    <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <select
+                className="w-full border border-slate-300 rounded-md p-2 bg-slate-100"
+                value={newShipment.vendor_id}
+                onChange={(e) => setNewShipment({ ...newShipment, vendor_id: e.target.value })}
+                disabled
+              >
+                <option value="">Select PO and apply first</option>
+                {vendors.map(v => (
+                  <option key={v.id} value={v.id}>{v.name}</option>
+                ))}
+              </select>
             </div>
             <div>
               <Label htmlFor="item">Item * (Auto-filled from PO)</Label>
-              <Select value={newShipment.item_id} onValueChange={(val) => setNewShipment({ ...newShipment, item_id: val })} disabled>
-                <SelectTrigger className="bg-slate-100">
-                  <SelectValue placeholder="Select PO and apply first" />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map(i => (
-                    <SelectItem key={i.id} value={i.id}>
-                      {i.part_number} - {i.description}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <select
+                className="w-full border border-slate-300 rounded-md p-2 bg-slate-100"
+                value={newShipment.item_id}
+                onChange={(e) => setNewShipment({ ...newShipment, item_id: e.target.value })}
+                disabled
+              >
+                <option value="">Select PO and apply first</option>
+                {items.map(i => (
+                  <option key={i.id} value={i.id}>
+                    {i.part_number} - {i.description}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <Label htmlFor="qty">Quantity * (Auto-filled from PO)</Label>
