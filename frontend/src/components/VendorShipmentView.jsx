@@ -220,7 +220,7 @@ const VendorShipmentView = () => {
           <h2 className="text-2xl font-bold">Vendor Shipment Tracking</h2>
           <p className="text-gray-500">Track inbound shipments from vendors for milk run planning</p>
         </div>
-        <Button onClick={() => setShowCreateDialog(true)}>
+        <Button onClick={openCreateDialog}>
           <Plus className="mr-2 h-4 w-4" />
           Create Shipment
         </Button>
