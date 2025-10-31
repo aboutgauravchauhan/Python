@@ -637,7 +637,7 @@ async def get_po_items_for_shipment(po_id: str):
         "item_description": item['description'] if item else "Unknown",
         "vendor_id": po['vendor_id'],
         "vendor_name": vendor['name'] if vendor else "Unknown",
-        "qty": po['qty_to_procure'],
+        "qty": po.get('qty', po.get('qty_to_procure', 0)),
         "delivery_date": po.get('delivery_date', '')
     }
 
