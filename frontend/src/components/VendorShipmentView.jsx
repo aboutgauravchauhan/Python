@@ -60,6 +60,37 @@ const VendorShipmentView = () => {
     }
   };
 
+  const generateShipmentNumber = async () => {
+    try {
+      const res = await axios.post(`${API}/vendor-shipment/generate-number`);
+      setNewShipment(prev => ({ ...prev, shipment_number: res.data.shipment_number }));
+    } catch (error) {
+      toast.error('Failed to generate shipment number');
+    }
+  };
+
+  const handlePoSelect = async (poId) => {
+    if (!poId) return;
+    
+    try {
+      const res = await axios.get(`${API}/vendor-shipment/po-items/${poId}`);
+      setNewShipment(prev => ({
+        ...prev,
+        po_id: poId,
+        vendor_id: res.data.vendor_id,
+        item_id: res.data.item_id,
+        qty: res.data.qty
+      }));
+    } catch (error) {
+      toast.error('Failed to load PO details');
+    }
+  };
+
+  const openCreateDialog = async () => {
+    await generateShipmentNumber();
+    setShowCreateDialog(true);
+  };
+
   const getItemInfo = (id) => {
     const item = items.find(i => i.id === id);
     return item ? `${item.part_number} - ${item.description}` : id;
