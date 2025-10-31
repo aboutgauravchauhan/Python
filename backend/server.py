@@ -264,9 +264,46 @@ class ManualTransaction(BaseModel):
     customer_id: Optional[str] = None  # For customer returns
     cost_center: Optional[str] = None  # For cost center issues
     created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    remarks: Optional[str] = None
-    grn_id: Optional[str] = None  # Linked GRN after received
+
+# User Management Models
+class Permission(BaseModel):
+    view: bool = False
+    create: bool = False
+    edit: bool = False
+    delete: bool = False
+
+class RolePermissions(BaseModel):
+    schedule: Permission = Permission()
+    demand: Permission = Permission()
+    mrp: Permission = Permission()
+    procurement: Permission = Permission()
+    shipment: Permission = Permission()
+    grn: Permission = Permission()
+    production: Permission = Permission()
+    dispatch: Permission = Permission()
+    inventory: Permission = Permission()
+    transactions: Permission = Permission()
+    masters: Permission = Permission()
+
+class Role(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    description: Optional[str] = None
+    is_default: bool = False  # True for predefined roles (Admin, Planner, etc.)
+    permissions: RolePermissions = RolePermissions()
     created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class User(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    username: str
+    email: str
+    password_hash: Optional[str] = None  # Store hashed password
+    role_id: str
+    is_active: bool = True
+    created_ts: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    last_login: Optional[datetime] = None
 
 # ============ MASTER DATA CRUD APIs ============
 
