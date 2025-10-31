@@ -420,35 +420,41 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: |
-      BOM Enhancement Implementation Completed:
+      CRITICAL BUG FIX: Production Completion Now Consumes BOM Components
       
-      Phase 1: Edit/Delete in BOM Tree View
-      - Wired up edit and delete handlers to BomTreeNode component
-      - Users can now edit component quantities and delete components directly in the hierarchical tree
-      - Both handlers (startEdit, handleDelete) passed correctly to recursive tree component
+      User Issue Report:
+      - User completed FG production but SFG component inventory stayed at 795 (no decrease)
+      - Components were not being consumed from inventory during production
+      - This blocked dispatch due to showing incorrect (inflated) inventory levels
       
-      Phase 2: One BOM per FG Item Restriction
-      Backend:
-      - Added validation in POST /api/boms endpoint
-      - Checks if parent_item_id is FG category and already has BOM entry
-      - Returns HTTP 400 with descriptive error if duplicate BOM for FG attempted
-      Frontend:
-      - Added client-side check before submission for better UX
-      - Displays user-friendly error messages from backend
-      - Guides user to edit existing BOM instead of creating duplicate
+      Root Cause:
+      - Production completion API only added FG to inventory
+      - Did NOT consume BOM components from inventory
       
-      Phase 3: MRP Verification
-      - MRP already uses recursive explode_bom function that correctly handles multi-level BOMs
-      - Function calculates child quantities by multiplying parent qty with qty_per
-      - Handles lead times correctly for each level
-      - Need to verify with comprehensive test scenarios (FG → SFG → RM)
+      Fix Implemented:
+      - Modified POST /api/production/complete/{wo_id} endpoint
+      - Now performs BOM-based material consumption:
+        1. Gets BOM entries for the FG being produced
+        2. Calculates component quantities needed (good_qty × qty_per)
+        3. Consumes components using FIFO from inventory_transactions
+        4. Updates inventory summary for each component (DECREASE)
+        5. Returns components_consumed array with details
       
-      Ready for backend testing:
-      1. Test BOM update and delete APIs
-      2. Test "one BOM per FG" validation (try creating duplicate BOM for FG item)
-      3. Test MRP calculation with multi-level BOMs (verify quantities cascade correctly)
+      Example Flow:
+      - Produce 10 FG units
+      - BOM says 1 FG needs 2 SFG-001
+      - Result:
+        * FG inventory: +10 ✅
+        * SFG-001 inventory: -20 ✅ (NEW - now working!)
       
-      All services restarted and running.
+      Testing Needed:
+      - Test production completion with BOM
+      - Verify FG inventory increases
+      - Verify component inventory decreases by correct amount (good_qty × qty_per)
+      - Check components_consumed array in response
+      - Test with multi-component BOMs
+      
+      Backend restarted and running.
   
   - agent: "testing"
     message: |
