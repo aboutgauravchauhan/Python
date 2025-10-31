@@ -1466,6 +1466,236 @@ async def get_customer_calendar(customer_id: str):
     cals = await db.customer_calendar.find({"customer_id": customer_id}, {"_id": 0}).to_list(1000)
     return cals
 
+# ============ TRANSACTION MANAGEMENT ============
+
+# Movement type configurations
+MOVEMENT_TYPES = {
+    # Receipts (Inventory UP ↑)
+    "101": {"name": "GR from PO (Vendor)", "direction": "receipt", "requires": ["vendor_id"]},
+    "501": {"name": "GR without PO", "direction": "receipt", "requires": []},
+    "531": {"name": "GR from Production", "direction": "receipt", "requires": []},
+    "711": {"name": "Return from Customer", "direction": "receipt", "requires": ["customer_id"]},
+    
+    # Issues (Inventory DOWN ↓)
+    "201": {"name": "GI to Cost Center", "direction": "issue", "requires": ["cost_center"]},
+    "261": {"name": "GI to Production Order", "direction": "issue", "requires": ["reference"]},
+    "601": {"name": "GI to Customer (Dispatch)", "direction": "issue", "requires": ["customer_id"]},
+    "551": {"name": "Scrapping", "direction": "issue", "requires": []},
+    
+    # Transfers
+    "311": {"name": "Transfer Posting (From)", "direction": "issue", "requires": ["to_warehouse_id"]},
+    "312": {"name": "Transfer Posting (To)", "direction": "receipt", "requires": ["reference"]},
+}
+
+@api_router.get("/transactions/movement-types")
+async def get_movement_types():
+    """Get all SAP movement types"""
+    return MOVEMENT_TYPES
+
+@api_router.post("/transactions/manual")
+async def create_manual_transaction(txn: ManualTransaction):
+    """Create manual inventory transaction with SAP movement type"""
+    
+    # Validate movement type
+    if txn.movement_type not in MOVEMENT_TYPES:
+        raise HTTPException(status_code=400, detail=f"Invalid movement type: {txn.movement_type}")
+    
+    movement_config = MOVEMENT_TYPES[txn.movement_type]
+    
+    # Validate required fields
+    for required_field in movement_config.get("requires", []):
+        if not getattr(txn, required_field, None):
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Movement type {txn.movement_type} requires {required_field}"
+            )
+    
+    # Check if item exists
+    item = await db.items.find_one({"id": txn.item_id}, {"_id": 0})
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+    
+    # Check if warehouse exists
+    warehouse = await db.warehouses.find_one({"id": txn.warehouse_id}, {"_id": 0})
+    if not warehouse:
+        raise HTTPException(status_code=404, detail="Warehouse not found")
+    
+    # For transfer movements, check destination warehouse
+    if txn.movement_type in ["311", "312"] and txn.to_warehouse_id:
+        to_warehouse = await db.warehouses.find_one({"id": txn.to_warehouse_id}, {"_id": 0})
+        if not to_warehouse:
+            raise HTTPException(status_code=404, detail="Destination warehouse not found")
+    
+    # Save manual transaction
+    doc = txn.model_dump()
+    doc['created_ts'] = doc['created_ts'].isoformat()
+    await db.manual_transactions.insert_one(doc)
+    
+    # Update inventory based on movement direction
+    direction = movement_config["direction"]
+    
+    if direction == "receipt" or txn.movement_type == "312":
+        # Receipt: Add to inventory
+        qty_change = txn.qty
+        
+        # Create inventory transaction (FIFO tracking)
+        inv_txn = {
+            "id": str(uuid.uuid4()),
+            "warehouse_id": txn.warehouse_id,
+            "item_id": txn.item_id,
+            "txn_type": f"MANUAL_{txn.movement_type}",
+            "txn_ref_id": txn.id,
+            "qty": qty_change,
+            "balance_qty": qty_change,
+            "txn_date": txn.txn_date,
+            "created_ts": datetime.now(timezone.utc).isoformat()
+        }
+        await db.inventory_transactions.insert_one(inv_txn)
+        
+        # Update inventory summary
+        existing_inv = await db.inventory.find_one({
+            "warehouse_id": txn.warehouse_id,
+            "item_id": txn.item_id
+        }, {"_id": 0})
+        
+        if existing_inv:
+            new_qty = existing_inv['qty'] + qty_change
+            await db.inventory.update_one(
+                {"id": existing_inv['id']},
+                {"$set": {
+                    "qty": new_qty,
+                    "last_txn_ts": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+        else:
+            new_inv = {
+                "id": str(uuid.uuid4()),
+                "warehouse_id": txn.warehouse_id,
+                "item_id": txn.item_id,
+                "qty": qty_change,
+                "allocated": 0,
+                "safety_stock": 0,
+                "reorder_point": 0,
+                "last_txn_ts": datetime.now(timezone.utc).isoformat()
+            }
+            await db.inventory.insert_one(new_inv)
+    
+    elif direction == "issue" or txn.movement_type == "311":
+        # Issue: Deduct from inventory using FIFO
+        qty_to_consume = txn.qty
+        
+        # Get inventory transactions for FIFO
+        inv_txns = await db.inventory_transactions.find({
+            "item_id": txn.item_id,
+            "warehouse_id": txn.warehouse_id,
+            "balance_qty": {"$gt": 0}
+        }, {"_id": 0}).sort("created_ts", 1).to_list(100)
+        
+        remaining_to_consume = qty_to_consume
+        
+        # Consume from oldest transactions first (FIFO)
+        for inv_txn in inv_txns:
+            if remaining_to_consume <= 0:
+                break
+            
+            consume_qty = min(inv_txn['balance_qty'], remaining_to_consume)
+            
+            # Update transaction balance
+            await db.inventory_transactions.update_one(
+                {"id": inv_txn['id']},
+                {"$inc": {"balance_qty": -consume_qty}}
+            )
+            
+            remaining_to_consume -= consume_qty
+        
+        # Update inventory summary
+        existing_inv = await db.inventory.find_one({
+            "warehouse_id": txn.warehouse_id,
+            "item_id": txn.item_id
+        }, {"_id": 0})
+        
+        if existing_inv:
+            new_qty = max(0, existing_inv['qty'] - qty_to_consume)
+            await db.inventory.update_one(
+                {"id": existing_inv['id']},
+                {"$set": {
+                    "qty": new_qty,
+                    "last_txn_ts": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+    
+    return {
+        "message": f"Transaction created successfully: {movement_config['name']}",
+        "transaction_id": txn.id,
+        "movement_type": txn.movement_type,
+        "direction": direction
+    }
+
+@api_router.get("/transactions/manual")
+async def get_manual_transactions(
+    item_id: Optional[str] = None,
+    warehouse_id: Optional[str] = None,
+    movement_type: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None
+):
+    """Get all manual transactions with filters and calculate running balance"""
+    
+    # Build filter
+    filter_query = {}
+    if item_id:
+        filter_query["item_id"] = item_id
+    if warehouse_id:
+        filter_query["warehouse_id"] = warehouse_id
+    if movement_type:
+        filter_query["movement_type"] = movement_type
+    if start_date:
+        filter_query["txn_date"] = {"$gte": start_date}
+    if end_date:
+        if "txn_date" in filter_query:
+            filter_query["txn_date"]["$lte"] = end_date
+        else:
+            filter_query["txn_date"] = {"$lte": end_date}
+    
+    # Get transactions
+    txns = await db.manual_transactions.find(filter_query, {"_id": 0}).sort("txn_date", 1).to_list(1000)
+    
+    # Parse datetime
+    for t in txns:
+        if isinstance(t.get('created_ts'), str):
+            t['created_ts'] = datetime.fromisoformat(t['created_ts'])
+    
+    # Calculate running balance for each item-warehouse combination
+    balance_tracker = {}  # (item_id, warehouse_id) -> running balance
+    
+    for txn in txns:
+        key = (txn['item_id'], txn['warehouse_id'])
+        
+        # Initialize if not exists
+        if key not in balance_tracker:
+            # Get current inventory
+            inv = await db.inventory.find_one({
+                "item_id": txn['item_id'],
+                "warehouse_id": txn['warehouse_id']
+            }, {"_id": 0})
+            balance_tracker[key] = inv['qty'] if inv else 0
+        
+        # Update running balance based on movement direction
+        movement_config = MOVEMENT_TYPES.get(txn['movement_type'], {})
+        direction = movement_config.get('direction', 'receipt')
+        
+        if direction == "receipt" or txn['movement_type'] == "312":
+            balance_tracker[key] += txn['qty']
+        elif direction == "issue" or txn['movement_type'] == "311":
+            balance_tracker[key] -= txn['qty']
+        
+        # Add running balance to transaction
+        txn['running_balance'] = balance_tracker[key]
+        txn['movement_name'] = movement_config.get('name', txn['movement_type'])
+        txn['direction'] = direction
+    
+    return txns
+
 app.include_router(api_router)
 
 app.add_middleware(
