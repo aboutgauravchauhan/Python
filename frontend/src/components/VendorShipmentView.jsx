@@ -427,16 +427,6 @@ const VendorShipmentView = () => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="col-span-2" style={{ display: 'none' }}>
-              <Label htmlFor="qty_hidden">Quantity (Hidden)</Label>
-              <Input
-                id="qty"
-                type="number"
-                value={newShipment.qty}
-                onChange={(e) => setNewShipment({ ...newShipment, qty: parseFloat(e.target.value) || 0 })}
-                placeholder="0"
-              />
-            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
