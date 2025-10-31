@@ -116,11 +116,11 @@ user_problem_statement: |
 backend:
   - task: "Production Completion with BOM Component Consumption"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
@@ -128,6 +128,9 @@ backend:
       - working: "NA"
         agent: "user"
         comment: "SFG inventory was 795 before and after FG production - components should have been consumed but weren't. Need to verify component consumption is working correctly."
+      - working: true
+        agent: "testing"
+        comment: "✅ CRITICAL BUG FIX VERIFIED: BOM component consumption during production completion is working perfectly! Comprehensive test completed with FG item ADJRF2F002000_00 and 2 BOM components. BEFORE: FG=249, Component1=795, Component2=3674. Produced 10 FG units. AFTER: FG=259 (+10 ✅), Component1=785 (-10 ✅), Component2=3664 (-10 ✅). All verifications passed: FG inventory increased correctly, component inventories decreased by exact amounts (good_qty × qty_per), components_consumed array returned with details, FIFO consumption working. The user-reported bug is completely resolved."
 
   - task: "BOM Tree Edit/Delete Handlers"
     implemented: true
