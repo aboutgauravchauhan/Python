@@ -130,13 +130,36 @@ const VendorShipmentView = () => {
   const getPoNumber = (id) => pos.find(p => p.id === id)?.po_number || 'N/A';
 
   const handleCreateShipment = async () => {
-    if (!newShipment.shipment_number || !newShipment.po_id || !newShipment.vendor_id || 
-        !newShipment.item_id || !newShipment.warehouse_id || newShipment.qty <= 0) {
-      toast.error('Please fill all required fields');
+    console.log('Create Shipment clicked, current state:', newShipment);
+    
+    // Check each required field individually for better error messages
+    if (!newShipment.shipment_number) {
+      toast.error('Shipment number is missing. Please close and reopen the dialog.');
+      return;
+    }
+    if (!newShipment.po_id) {
+      toast.error('Please select a PO and click Apply');
+      return;
+    }
+    if (!newShipment.vendor_id) {
+      toast.error('Vendor is missing. Please select a PO and click Apply');
+      return;
+    }
+    if (!newShipment.item_id) {
+      toast.error('Item is missing. Please select a PO and click Apply');
+      return;
+    }
+    if (!newShipment.warehouse_id) {
+      toast.error('Please select a warehouse');
+      return;
+    }
+    if (!newShipment.qty || newShipment.qty <= 0) {
+      toast.error('Quantity must be greater than 0. Please select a PO and click Apply');
       return;
     }
 
     try {
+      console.log('Creating shipment with data:', newShipment);
       await axios.post(`${API}/vendor-shipment/create`, newShipment);
       toast.success('Vendor shipment created successfully');
       setShowCreateDialog(false);
@@ -152,6 +175,7 @@ const VendorShipmentView = () => {
       });
       fetchData();
     } catch (error) {
+      console.error('Error creating shipment:', error);
       toast.error(error.response?.data?.detail || 'Failed to create shipment');
     }
   };
