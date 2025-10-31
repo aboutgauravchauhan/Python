@@ -253,20 +253,20 @@ const PlannerDashboard = () => {
           </CardHeader>
           <CardContent>
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-13 mb-6 gap-1">
-                <TabsTrigger data-testid="tab-overview" value="overview" className="text-xs">Overview</TabsTrigger>
-                <TabsTrigger data-testid="tab-schedule" value="schedule" className="text-xs">Schedule</TabsTrigger>
-                <TabsTrigger data-testid="tab-demand" value="demand" className="text-xs">Demand</TabsTrigger>
-                <TabsTrigger data-testid="tab-mrp" value="mrp" className="text-xs">MRP</TabsTrigger>
-                <TabsTrigger data-testid="tab-procurement" value="procurement" className="text-xs">Procurement</TabsTrigger>
-                <TabsTrigger data-testid="tab-shipment" value="shipment" className="text-xs">Shipment</TabsTrigger>
-                <TabsTrigger data-testid="tab-grn" value="grn" className="text-xs">GRN</TabsTrigger>
-                <TabsTrigger data-testid="tab-production" value="production" className="text-xs">Production</TabsTrigger>
-                <TabsTrigger data-testid="tab-dispatch" value="dispatch" className="text-xs">Dispatch</TabsTrigger>
-                <TabsTrigger data-testid="tab-inventory" value="inventory" className="text-xs">Inventory</TabsTrigger>
-                <TabsTrigger data-testid="tab-transactions" value="transactions" className="text-xs">Transactions</TabsTrigger>
-                <TabsTrigger data-testid="tab-users" value="users" className="text-xs">Users</TabsTrigger>
-                <TabsTrigger data-testid="tab-masters" value="masters" className="text-xs">Masters</TabsTrigger>
+              <TabsList className="w-full mb-6 h-auto flex-wrap gap-1 justify-start">
+                <TabsTrigger data-testid="tab-overview" value="overview" className="text-xs px-3 py-2">Overview</TabsTrigger>
+                <TabsTrigger data-testid="tab-schedule" value="schedule" className="text-xs px-3 py-2">Schedule</TabsTrigger>
+                <TabsTrigger data-testid="tab-demand" value="demand" className="text-xs px-3 py-2">Demand</TabsTrigger>
+                <TabsTrigger data-testid="tab-mrp" value="mrp" className="text-xs px-3 py-2">MRP</TabsTrigger>
+                <TabsTrigger data-testid="tab-procurement" value="procurement" className="text-xs px-3 py-2">Procurement</TabsTrigger>
+                <TabsTrigger data-testid="tab-shipment" value="shipment" className="text-xs px-3 py-2">Shipment</TabsTrigger>
+                <TabsTrigger data-testid="tab-grn" value="grn" className="text-xs px-3 py-2">GRN</TabsTrigger>
+                <TabsTrigger data-testid="tab-production" value="production" className="text-xs px-3 py-2">Production</TabsTrigger>
+                <TabsTrigger data-testid="tab-dispatch" value="dispatch" className="text-xs px-3 py-2">Dispatch</TabsTrigger>
+                <TabsTrigger data-testid="tab-inventory" value="inventory" className="text-xs px-3 py-2">Inventory</TabsTrigger>
+                <TabsTrigger data-testid="tab-transactions" value="transactions" className="text-xs px-3 py-2">Transactions</TabsTrigger>
+                <TabsTrigger data-testid="tab-users" value="users" className="text-xs px-3 py-2">Users</TabsTrigger>
+                <TabsTrigger data-testid="tab-masters" value="masters" className="text-xs px-3 py-2">Masters</TabsTrigger>
               </TabsList>
 
               <TabsContent value="overview" data-testid="tab-content-overview">
