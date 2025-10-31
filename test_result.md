@@ -114,6 +114,21 @@ user_problem_statement: |
   - Multi-level BOM structure verified in MRP
 
 backend:
+  - task: "Production Completion with BOM Component Consumption"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Modified POST /api/production/complete/{wo_id} to consume BOM components during production. When FG is produced, BOM components are consumed from inventory using FIFO. Returns components_consumed array with details. User reported: 'component inventory not decreasing after FG production'."
+      - working: "NA"
+        agent: "user"
+        comment: "SFG inventory was 795 before and after FG production - components should have been consumed but weren't. Need to verify component consumption is working correctly."
+
   - task: "BOM Tree Edit/Delete Handlers"
     implemented: true
     working: true
