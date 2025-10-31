@@ -391,8 +391,8 @@ const VendorShipmentView = () => {
             <div>
               <Label htmlFor="item">Item * (Auto-filled from PO)</Label>
               <Select value={newShipment.item_id} onValueChange={(val) => setNewShipment({ ...newShipment, item_id: val })} disabled>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select item" />
+                <SelectTrigger className="bg-slate-100">
+                  <SelectValue placeholder="Select PO and apply first" />
                 </SelectTrigger>
                 <SelectContent>
                   {items.map(i => (
@@ -402,6 +402,17 @@ const VendorShipmentView = () => {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+            <div>
+              <Label htmlFor="qty">Quantity * (Auto-filled from PO)</Label>
+              <Input
+                id="qty"
+                type="number"
+                value={newShipment.qty}
+                onChange={(e) => setNewShipment({ ...newShipment, qty: parseFloat(e.target.value) })}
+                readOnly
+                className="bg-slate-100"
+              />
             </div>
             <div>
               <Label htmlFor="warehouse">Warehouse *</Label>
@@ -416,8 +427,8 @@ const VendorShipmentView = () => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="col-span-2">
-              <Label htmlFor="qty">Quantity *</Label>
+            <div className="col-span-2" style={{ display: 'none' }}>
+              <Label htmlFor="qty_hidden">Quantity (Hidden)</Label>
               <Input
                 id="qty"
                 type="number"
