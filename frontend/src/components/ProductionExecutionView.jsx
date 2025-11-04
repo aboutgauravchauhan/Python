@@ -227,6 +227,69 @@ const ProductionExecutionView = () => {
         </CardContent>
       </Card>
 
+      {/* Completed Production Section */}
+      {completedWos.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <CheckCircle className="w-5 h-5 text-green-600" />
+              <div>
+                <CardTitle>Completed Production</CardTitle>
+                <CardDescription>Successfully completed work orders with inventory updated</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-auto max-h-[400px]">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>WO Number</TableHead>
+                    <TableHead>Item</TableHead>
+                    <TableHead>Prod Date</TableHead>
+                    <TableHead>Machine</TableHead>
+                    <TableHead className="text-right">Planned</TableHead>
+                    <TableHead className="text-right">Good Qty</TableHead>
+                    <TableHead className="text-right">Scrap Qty</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {completedWos.map((wo) => (
+                    <TableRow key={wo.id} className="bg-green-50">
+                      <TableCell className="font-medium">{wo.wo_number}</TableCell>
+                      <TableCell className="text-sm">{getItemInfo(wo.item_id)}</TableCell>
+                      <TableCell>{wo.prod_date}</TableCell>
+                      <TableCell>{getMachineName(wo.machine_id)}</TableCell>
+                      <TableCell className="text-right">{wo.plan_qty}</TableCell>
+                      <TableCell className="text-right font-semibold text-green-600">
+                        {wo.good_qty || 0}
+                      </TableCell>
+                      <TableCell className="text-right text-red-600">
+                        {wo.scrap_qty || 0}
+                      </TableCell>
+                      <TableCell>
+                        <Badge className="bg-green-100 text-green-800">
+                          <CheckCircle className="w-3 h-3 mr-1" />
+                          COMPLETED
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="mt-4 p-3 bg-green-50 rounded-lg border border-green-200">
+              <p className="text-sm text-green-800">
+                <strong>Total Completed:</strong> {completedWos.length} work orders | 
+                <strong> Good Quantity:</strong> {completedWos.reduce((sum, w) => sum + (w.good_qty || 0), 0)} units |
+                <strong> Scrap:</strong> {completedWos.reduce((sum, w) => sum + (w.scrap_qty || 0), 0)} units
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Completion Dialog */}
       {completingWO && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
