@@ -1468,6 +1468,21 @@ async def complete_production(wo_id: str, completion: ProductionCompletionData):
         # Get BOM for this FG item
         bom_entries = await db.boms.find({"parent_item_id": wo['item_id']}, {"_id": 0}).to_list(100)
         
+        # AUTO-CREATE MANUAL TRANSACTION for FG Production Receipt
+        # Movement Type 531: GR from Production
+        manual_txn_fg = {
+            "id": str(uuid.uuid4()),
+            "movement_type": "531",  # Goods Receipt from Production
+            "item_id": wo['item_id'],
+            "warehouse_id": completion.warehouse_id,
+            "qty": completion.good_qty,
+            "reference": wo.get('wo_number', wo_id),
+            "remarks": f"Auto-created from production completion. WO: {wo.get('wo_number')}",
+            "txn_date": wo['prod_date'],
+            "created_ts": datetime.now(timezone.utc).isoformat()
+        }
+        await db.manual_transactions.insert_one(manual_txn_fg)
+        
         if bom_entries:
             for bom in bom_entries:
                 component_qty_needed = completion.good_qty * bom['qty_per']
@@ -1517,6 +1532,21 @@ async def complete_production(wo_id: str, completion: ProductionCompletionData):
                         "qty_consumed": component_qty_needed,
                         "remaining_inventory": max(0, new_component_qty)
                     })
+                    
+                    # AUTO-CREATE MANUAL TRANSACTION for Component Consumption
+                    # Movement Type 261: GI to Production Order
+                    manual_txn_comp = {
+                        "id": str(uuid.uuid4()),
+                        "movement_type": "261",  # Goods Issue to Production Order
+                        "item_id": bom['child_item_id'],
+                        "warehouse_id": completion.warehouse_id,
+                        "qty": component_qty_needed,
+                        "reference": wo.get('wo_number', wo_id),
+                        "remarks": f"Auto-created from production. Component consumed for {wo.get('wo_number')}",
+                        "txn_date": wo['prod_date'],
+                        "created_ts": datetime.now(timezone.utc).isoformat()
+                    }
+                    await db.manual_transactions.insert_one(manual_txn_comp)
     
     return {
         "message": "Production completed, FG added to inventory, and BOM components consumed",
