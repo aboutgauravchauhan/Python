@@ -1362,6 +1362,25 @@ async def get_purchase_orders():
             p['created_ts'] = datetime.fromisoformat(p['created_ts'])
     return pos
 
+@api_router.get("/procurement/pos-without-shipment")
+async def get_pos_without_shipment():
+    """Get POs that don't have shipments created yet"""
+    # Get all POs
+    pos = await db.purchase_orders.find({}, {"_id": 0}).to_list(1000)
+    
+    # Get all shipments
+    shipments = await db.vendor_shipments.find({}, {"_id": 0, "po_id": 1}).to_list(1000)
+    po_ids_with_shipment = set(s['po_id'] for s in shipments)
+    
+    # Filter POs without shipments
+    available_pos = [po for po in pos if po['id'] not in po_ids_with_shipment]
+    
+    for p in available_pos:
+        if isinstance(p.get('created_ts'), str):
+            p['created_ts'] = datetime.fromisoformat(p['created_ts'])
+    
+    return available_pos
+
 # Production Planning
 @api_router.post("/production/plan")
 async def create_production_plan():
