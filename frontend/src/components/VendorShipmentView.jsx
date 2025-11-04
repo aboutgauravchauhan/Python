@@ -49,7 +49,7 @@ const VendorShipmentView = () => {
         axios.get(`${API}/items`),
         axios.get(`${API}/vendors`),
         axios.get(`${API}/warehouses`),
-        axios.get(`${API}/procurement/pos`)
+        axios.get(`${API}/procurement/pos-without-shipment`)  // Only get POs without shipments
       ]);
       setShipments(shipmentRes.data);
       setItems(itemRes.data);
