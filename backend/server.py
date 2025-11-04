@@ -971,6 +971,38 @@ async def create_dispatch(dispatch: Dispatch):
     doc['created_ts'] = doc['created_ts'].isoformat()
     await db.dispatch.insert_one(doc)
     
+    # AUTO-CREATE MANUAL TRANSACTION for FG Dispatch
+    # Movement Type 601: GI to Customer (Dispatch)
+    manual_txn_dispatch = {
+        "id": str(uuid.uuid4()),
+        "movement_type": "601",  # Goods Issue to Customer
+        "item_id": dispatch.item_id,
+        "warehouse_id": dispatch.warehouse_id,
+        "qty": dispatch.qty,
+        "reference": dispatch.invoice_number,
+        "remarks": f"Auto-created from dispatch. Invoice: {dispatch.invoice_number}",
+        "txn_date": dispatch.dispatch_date,
+        "customer_id": dispatch.customer_id,
+        "created_ts": datetime.now(timezone.utc).isoformat()
+    }
+    await db.manual_transactions.insert_one(manual_txn_dispatch)
+    
+    # AUTO-CREATE MANUAL TRANSACTIONS for BOM Components consumed
+    # Movement Type 261: GI to Production Order (component consumption during dispatch)
+    for child_item_id, qty_consumed in bom_consumed.items():
+        manual_txn_comp = {
+            "id": str(uuid.uuid4()),
+            "movement_type": "261",  # Goods Issue to Production Order
+            "item_id": child_item_id,
+            "warehouse_id": dispatch.warehouse_id,
+            "qty": qty_consumed,
+            "reference": dispatch.invoice_number,
+            "remarks": f"Auto-created from dispatch. Component consumed for Invoice: {dispatch.invoice_number}",
+            "txn_date": dispatch.dispatch_date,
+            "created_ts": datetime.now(timezone.utc).isoformat()
+        }
+        await db.manual_transactions.insert_one(manual_txn_comp)
+    
     return dispatch
 
 @api_router.get("/dispatch", response_model=List[Dispatch])
