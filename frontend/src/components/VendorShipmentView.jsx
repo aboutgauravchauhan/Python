@@ -488,7 +488,7 @@ const VendorShipmentView = () => {
               </select>
             </div>
           </div>
-          <DialogFooter>
+          <div className="flex justify-end gap-2 pt-4 border-t">
             <button
               type="button"
               className="px-4 py-2 border border-slate-300 rounded-md hover:bg-slate-100"
@@ -512,7 +512,7 @@ const VendorShipmentView = () => {
             >
               Create Shipment
             </button>
-          </DialogFooter>
+          </div>
           </form>
         </DialogContent>
       </Dialog>
