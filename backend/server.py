@@ -1297,7 +1297,21 @@ async def generate_pos():
     for s in all_sourcing:
         sourcing_dict[s['item_id']].append(s)
     
+    # Get existing PO numbers to ensure uniqueness
+    existing_pos = await db.purchase_orders.find({}, {"_id": 0, "po_number": 1}).to_list(1000)
+    existing_po_numbers = set(po['po_number'] for po in existing_pos if 'po_number' in po)
+    
+    # Find highest PO number
     po_counter = 1
+    if existing_po_numbers:
+        for po_num in existing_po_numbers:
+            if po_num.startswith("PO-"):
+                try:
+                    num = int(po_num.split("-")[1])
+                    po_counter = max(po_counter, num + 1)
+                except:
+                    pass
+    
     pos_created = []
     
     for req in mrp_reqs:
@@ -1313,9 +1327,15 @@ async def generate_pos():
                 order_date_obj = need_date_obj - timedelta(days=sourcing['lead_time_days'])
                 order_date_str = order_date_obj.strftime('%Y-%m-%d')
                 
+                # Generate unique PO number
+                po_number = f"PO-{po_counter:06d}"
+                while po_number in existing_po_numbers:
+                    po_counter += 1
+                    po_number = f"PO-{po_counter:06d}"
+                
                 po_doc = {
                     "id": str(uuid.uuid4()),
-                    "po_number": f"PO-{po_counter:06d}",
+                    "po_number": po_number,
                     "vendor_id": sourcing['vendor_id'],
                     "item_id": req['item_id'],
                     "order_date": order_date_str,
@@ -1326,6 +1346,7 @@ async def generate_pos():
                     "created_ts": datetime.now(timezone.utc).isoformat()
                 }
                 pos_created.append(po_doc)
+                existing_po_numbers.add(po_number)
                 po_counter += 1
     
     if pos_created:
