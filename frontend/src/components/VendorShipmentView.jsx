@@ -386,6 +386,7 @@ const VendorShipmentView = () => {
           <DialogHeader>
             <DialogTitle>Create Vendor Shipment</DialogTitle>
           </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); handleCreateShipment(); }}>
           <div className="grid grid-cols-2 gap-4 py-4">
             <div>
               <Label htmlFor="shipment_number">Shipment Number * (Auto-Generated)</Label>
