@@ -16,6 +16,7 @@ const API = `${BACKEND_URL}/api`;
 
 const ProductionExecutionView = () => {
   const [wos, setWos] = useState([]);
+  const [completedWos, setCompletedWos] = useState([]);
   const [items, setItems] = useState([]);
   const [machines, setMachines] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
@@ -38,7 +39,9 @@ const ProductionExecutionView = () => {
         axios.get(`${API}/machines`),
         axios.get(`${API}/warehouses`)
       ]);
+      // Separate pending and completed work orders
       setWos(woRes.data.filter(w => w.status !== 'COMPLETED'));
+      setCompletedWos(woRes.data.filter(w => w.status === 'COMPLETED'));
       setItems(itemRes.data);
       setMachines(machRes.data);
       setWarehouses(whRes.data);
