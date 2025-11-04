@@ -795,6 +795,22 @@ async def approve_grn_qa(grn_id: str, remarks: Optional[str] = None):
     }
     await db.inventory_transactions.insert_one(inv_txn)
     
+    # AUTO-CREATE MANUAL TRANSACTION for Transaction Management Tab
+    # Movement Type 101: GR from PO (Vendor)
+    manual_txn = {
+        "id": str(uuid.uuid4()),
+        "movement_type": "101",  # Goods Receipt from PO
+        "item_id": grn['item_id'],
+        "warehouse_id": grn['warehouse_id'],
+        "qty": grn['qty'],
+        "reference": grn.get('grn_number', grn_id),
+        "remarks": f"Auto-created from GRN approval. {remarks if remarks else ''}",
+        "txn_date": grn['received_date'],
+        "vendor_id": grn.get('vendor_id'),
+        "created_ts": datetime.now(timezone.utc).isoformat()
+    }
+    await db.manual_transactions.insert_one(manual_txn)
+    
     # Update or create inventory summary
     existing_inv = await db.inventory.find_one({
         "warehouse_id": grn['warehouse_id'],
@@ -823,7 +839,7 @@ async def approve_grn_qa(grn_id: str, remarks: Optional[str] = None):
         }
         await db.inventory.insert_one(new_inv)
     
-    return {"message": "GRN approved and added to inventory", "qty_added": grn['qty']}
+    return {"message": "GRN approved, inventory updated, and transaction recorded", "qty_added": grn['qty']}
 
 @api_router.post("/grn/{grn_id}/qa-reject")
 async def reject_grn_qa(grn_id: str, remarks: str):
