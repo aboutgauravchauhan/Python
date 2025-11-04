@@ -492,18 +492,28 @@ const VendorShipmentView = () => {
             <button
               type="button"
               className="px-4 py-2 border border-slate-300 rounded-md hover:bg-slate-100"
-              onClick={() => setShowCreateDialog(false)}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setShowCreateDialog(false);
+              }}
             >
               Cancel
             </button>
             <button
-              type="button"
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-              onClick={handleCreateShipment}
+              type="submit"
+              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-semibold"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('BUTTON PHYSICALLY CLICKED!');
+                handleCreateShipment();
+              }}
             >
               Create Shipment
             </button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
