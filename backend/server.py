@@ -645,7 +645,11 @@ async def get_po_items_for_shipment(po_id: str):
 async def create_vendor_shipment(shipment: VendorShipment):
     """Create a new vendor shipment entry"""
     doc = shipment.model_dump()
-    doc['created_ts'] = doc['created_ts'].isoformat()
+    # Handle created_ts - add if not present
+    if 'created_ts' in doc and doc['created_ts']:
+        doc['created_ts'] = doc['created_ts'].isoformat() if hasattr(doc['created_ts'], 'isoformat') else doc['created_ts']
+    else:
+        doc['created_ts'] = datetime.now(timezone.utc).isoformat()
     await db.vendor_shipments.insert_one(doc)
     return shipment
 
