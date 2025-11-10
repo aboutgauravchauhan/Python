@@ -359,6 +359,28 @@ async def get_vendors():
             v['created_ts'] = datetime.fromisoformat(v['created_ts'])
     return vendors
 
+@api_router.delete("/vendors/{vendor_id}")
+async def delete_vendor(vendor_id: str):
+    """Delete a vendor"""
+    # Check if vendor exists
+    vendor = await db.vendors.find_one({"id": vendor_id}, {"_id": 0})
+    if not vendor:
+        raise HTTPException(status_code=404, detail="Vendor not found")
+    
+    # Check if vendor is used in any POs
+    po_count = await db.purchase_orders.count_documents({"vendor_id": vendor_id})
+    if po_count > 0:
+        raise HTTPException(status_code=400, detail=f"Cannot delete vendor. {po_count} purchase order(s) reference this vendor")
+    
+    # Check if vendor is used in sourcing
+    sourcing_count = await db.item_sourcing.count_documents({"vendor_id": vendor_id})
+    if sourcing_count > 0:
+        raise HTTPException(status_code=400, detail=f"Cannot delete vendor. {sourcing_count} item sourcing record(s) reference this vendor")
+    
+    # Delete vendor
+    await db.vendors.delete_one({"id": vendor_id})
+    return {"message": "Vendor deleted successfully"}
+
 # Items
 @api_router.post("/items", response_model=Item)
 async def create_item(item: Item):
