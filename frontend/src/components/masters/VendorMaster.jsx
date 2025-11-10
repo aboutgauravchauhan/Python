@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Plus, Building2 } from 'lucide-react';
+import { Plus, Building2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -8,12 +8,23 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 const VendorMaster = () => {
   const [vendors, setVendors] = useState([]);
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, vendor: null });
   const [newVendor, setNewVendor] = useState({
     name: '',
     code: '',
@@ -49,6 +60,22 @@ const VendorMaster = () => {
       fetchVendors();
     } catch (error) {
       toast.error('Failed to create vendor');
+    }
+  };
+
+  const handleDeleteClick = (vendor) => {
+    setDeleteDialog({ open: true, vendor });
+  };
+
+  const handleDeleteConfirm = async () => {
+    try {
+      await axios.delete(`${API}/vendors/${deleteDialog.vendor.id}`);
+      toast.success('Vendor deleted successfully');
+      setDeleteDialog({ open: false, vendor: null });
+      fetchVendors();
+    } catch (error) {
+      const errorMsg = error.response?.data?.detail || 'Failed to delete vendor';
+      toast.error(errorMsg);
     }
   };
 
