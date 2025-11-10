@@ -665,7 +665,7 @@ async def get_po_items_for_shipment(po_id: str):
 
 @api_router.post("/vendor-shipment/create", response_model=VendorShipment)
 async def create_vendor_shipment(shipment: VendorShipment):
-    """Create a new vendor shipment entry"""
+    """Create a new vendor shipment entry and reallocate shortfall if quantity < PO quantity"""
     doc = shipment.model_dump()
     # Handle created_ts - add if not present
     if 'created_ts' in doc and doc['created_ts']:
@@ -673,6 +673,68 @@ async def create_vendor_shipment(shipment: VendorShipment):
     else:
         doc['created_ts'] = datetime.now(timezone.utc).isoformat()
     await db.vendor_shipments.insert_one(doc)
+    
+    # Check if shipment quantity is less than PO quantity
+    po = await db.purchase_orders.find_one({"id": shipment.po_id}, {"_id": 0})
+    if po and shipment.qty < po['qty']:
+        shortfall = po['qty'] - shipment.qty
+        print(f"Shortfall detected: {shortfall} units for item {po['item_id']}")
+        
+        # Find other vendors for this item from item_sourcing (excluding current vendor)
+        sourcing_list = await db.item_sourcing.find({
+            "item_id": po['item_id'],
+            "vendor_id": {"$ne": shipment.vendor_id},  # Exclude current vendor
+            "mode": {"$in": ["OUTSOURCE", "HYBRID"]}
+        }, {"_id": 0}).to_list(100)
+        
+        if sourcing_list:
+            # Equal split among remaining vendors
+            qty_per_vendor = shortfall / len(sourcing_list)
+            
+            # Get existing PO numbers to ensure uniqueness
+            existing_pos = await db.purchase_orders.find({}, {"_id": 0, "po_number": 1}).to_list(1000)
+            existing_po_numbers = set(p['po_number'] for p in existing_pos if 'po_number' in p)
+            
+            # Find highest PO number
+            po_counter = 1
+            if existing_po_numbers:
+                for po_num in existing_po_numbers:
+                    if po_num.startswith("PO-"):
+                        try:
+                            num = int(po_num.split("-")[1])
+                            po_counter = max(po_counter, num + 1)
+                        except:
+                            pass
+            
+            reallocation_pos = []
+            for sourcing in sourcing_list:
+                # Generate unique PO number
+                po_number = f"PO-{po_counter:06d}"
+                while po_number in existing_po_numbers:
+                    po_counter += 1
+                    po_number = f"PO-{po_counter:06d}"
+                
+                # Create new PO with same dates as original
+                new_po = {
+                    "id": str(uuid.uuid4()),
+                    "po_number": po_number,
+                    "vendor_id": sourcing['vendor_id'],
+                    "item_id": po['item_id'],
+                    "order_date": po['order_date'],
+                    "need_date": po['need_date'],
+                    "qty": round(qty_per_vendor, 2),
+                    "status": "REALLOCATED",
+                    "sob_tag": f"Reallocated from {shipment.vendor_id}",
+                    "created_ts": datetime.now(timezone.utc).isoformat()
+                }
+                reallocation_pos.append(new_po)
+                existing_po_numbers.add(po_number)
+                po_counter += 1
+            
+            if reallocation_pos:
+                await db.purchase_orders.insert_many(reallocation_pos)
+                print(f"Created {len(reallocation_pos)} reallocation POs for {shortfall} units")
+    
     return shipment
 
 @api_router.get("/vendor-shipment", response_model=List[VendorShipment])
