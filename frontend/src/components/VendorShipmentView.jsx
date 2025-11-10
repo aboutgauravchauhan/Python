@@ -464,15 +464,20 @@ const VendorShipmentView = () => {
               </select>
             </div>
             <div>
-              <Label htmlFor="qty">Quantity * (Auto-filled from PO)</Label>
+              <Label htmlFor="qty">Quantity * (Editable - Can be less than PO qty)</Label>
               <Input
                 id="qty"
                 type="number"
+                step="0.1"
+                min="0"
                 value={newShipment.qty}
-                onChange={(e) => setNewShipment({ ...newShipment, qty: parseFloat(e.target.value) })}
-                readOnly
-                className="bg-slate-100"
+                onChange={(e) => setNewShipment({ ...newShipment, qty: parseFloat(e.target.value) || 0 })}
+                className="bg-white"
+                placeholder="Enter quantity to ship"
               />
+              <p className="text-xs text-slate-500 mt-1">
+                You can ship less than PO quantity. Remaining will be reallocated to other vendors.
+              </p>
             </div>
             <div>
               <Label htmlFor="warehouse">Warehouse *</Label>
